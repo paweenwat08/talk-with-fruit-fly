@@ -1,0 +1,18 @@
+# Python virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Downloaded and processed datasets
+data/raw/*
+data/processed/*
+
+# OS files
+.DS_Store
+Thumbs.db
