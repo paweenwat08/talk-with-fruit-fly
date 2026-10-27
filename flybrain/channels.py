@@ -29,6 +29,17 @@ def _problem(ids: list[int], index_of: dict[int, int]) -> str | None:
     return None
 
 
+def _cap(cid: str, entry: dict, key: str, kind: type):
+    value = entry.get(key)
+    if value is None:
+        return None
+    ok = (not isinstance(value, bool) and isinstance(value, (int, float))
+          and value > 0 and (kind is float or float(value).is_integer()))
+    if not ok:
+        raise ValueError(f"channel '{cid}' {key} must be a positive {kind.__name__}, got {value!r}")
+    return kind(value)
+
+
 def load_config(path: Path, index_of: dict[int, int]) -> Config:
     path = Path(path)
     if not path.exists():
@@ -46,6 +57,8 @@ def load_config(path: Path, index_of: dict[int, int]) -> Config:
             meaning=e["meaning"], root_ids=[int(i) for i in e["root_ids"] or []],
             rates_hz={k: float(v) for k, v in rates.items()},
             citation=e["citation"], note=e.get("note"),
+            max_trials=_cap(cid, e, "max_trials", int),
+            max_sim_ms=_cap(cid, e, "max_sim_ms", float),
         )
         reason = _problem(ch.root_ids, index_of)
         if reason:

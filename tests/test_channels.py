@@ -46,6 +46,38 @@ def test_bad_yaml_raises(tmp_path):
         load_config(bad, INDEX_OF)
 
 
+def test_run_caps_default_none(config):
+    ch = config.channels["good"]
+    assert ch.max_trials is None and ch.max_sim_ms is None
+
+
+def _with_caps(tmp_path, caps: str):
+    text = FIXTURE.read_text().replace(
+        "    rates_hz: {low: 50, med: 100, high: 200}\n",
+        "    rates_hz: {low: 50, med: 100, high: 200}\n" + caps, 1
+    )
+    path = tmp_path / "caps.yaml"
+    path.write_text(text)
+    return path
+
+
+def test_run_caps_parsed(tmp_path):
+    path = _with_caps(tmp_path, "    max_trials: 2\n    max_sim_ms: 500\n")
+    ch = load_config(path, INDEX_OF).channels["good"]
+    assert ch.max_trials == 2 and isinstance(ch.max_trials, int)
+    assert ch.max_sim_ms == 500.0 and isinstance(ch.max_sim_ms, float)
+
+
+@pytest.mark.parametrize("caps", [
+    "    max_trials: 0\n", "    max_trials: -1\n", "    max_trials: 2.5\n",
+    "    max_trials: two\n", "    max_sim_ms: 0\n", "    max_sim_ms: -5\n",
+    "    max_sim_ms: fast\n", "    max_trials: true\n",
+])
+def test_run_caps_invalid_raise(tmp_path, caps):
+    with pytest.raises(ValueError, match="good"):
+        load_config(_with_caps(tmp_path, caps), INDEX_OF)
+
+
 @pytest.mark.skipif(not REAL_INDEX.exists(), reason="neuron index not built")
 def test_real_config_loads():
     ids = pd.read_parquet(REAL_INDEX, columns=["root_id"]).root_id

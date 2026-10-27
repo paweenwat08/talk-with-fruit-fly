@@ -23,6 +23,8 @@ class Channel:
     rates_hz: dict  # {"low"|"med"|"high": float}
     citation: str
     note: str | None = None
+    max_trials: int | None = None  # optional per-channel run cap (speed)
+    max_sim_ms: float | None = None  # optional per-channel run cap (speed)
 
 
 @dataclass

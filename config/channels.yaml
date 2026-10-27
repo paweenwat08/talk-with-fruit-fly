@@ -97,6 +97,7 @@ channels:
       720575940635067034,
     ]
     rates_hz: {low: 50, med: 100, high: 200}
+    max_sim_ms: 700  # run cap for speed: ~6 s instead of ~10-11 s; aDN1 still > baseline + 10 Hz (paper check)
     citation: "Shiu et al. 2024, philshiu/Drosophila_brain_model@91bdd1e figures.ipynb, Figure 5B `neu_JON_all` = neu_JON_CE + neu_JON_F + neu_JON_D_m. Dropped, not in data/processed/neuron_index.parquet: 720575940626307902, 720575940625733960, 720575940647493241, 720575940623077389, 720575940628359017."
   looming:
     label: Looming shadow
@@ -185,6 +186,8 @@ channels:
       720575940649229433, 720575940652611745,
     ]
     rates_hz: {low: 50, med: 100, high: 200}
+    max_trials: 2  # run caps for speed: ~2.5 s instead of 39-61 s (near the 60 s abort)
+    max_sim_ms: 500
     citation: "data/raw/consolidated_cell_types.csv.gz rows with primary_type == 'LPLC2' or primary_type == 'LC4' (FlyWire v783 cell types; known Giant Fiber inputs), LPLC2 IDs first then LC4, each sorted ascending."
     note: "shortcut: stimulates visual projection neurons directly, not the eye"
 
@@ -205,7 +208,7 @@ behaviors:
       - name: aDN1
         root_ids: [720575940616185531]
     threshold_hz: 5
-    glow_full_hz: 20
+    glow_full_hz: 25
     citation: "Shiu et al. 2024, philshiu/Drosophila_brain_model@91bdd1e figures.ipynb, Figure 5C/5D `id_DN1_1` (aDN1; the notebook comment above it says 'MN9' by copy-paste)."
   escape:
     label: Escape takeoff
@@ -214,5 +217,5 @@ behaviors:
       - name: Giant Fiber (DNp01)
         root_ids: [720575940622838154, 720575940632499757]
     threshold_hz: 5
-    glow_full_hz: 370
+    glow_full_hz: 380
     citation: "data/raw/consolidated_cell_types.csv.gz rows with primary_type == 'DNp01' (additional_type(s) 'Giant_Fiber, GF'); no rows use primary_type 'GF' or 'Giant Fiber'."
