@@ -1,1 +1,91 @@
-<!doctype html><title>Talk with a fruit fly</title><p>UI coming soon</p>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Talk with a fruit fly</title>
+  <meta name="description" content="Send a message to a whole-brain spiking model of the fruit fly and see which behaviors light up.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Talk with a fruit fly</h1>
+    <p class="lede">Your words are translated into taste, touch or visual input for a
+      simulated fly brain (138,584 neurons). The fly does not speak; you see which
+      behaviors its brain drives.</p>
+  </header>
+
+  <main id="thread" class="thread" role="log" aria-live="polite" aria-label="Conversation"></main>
+
+  <section class="composer" aria-label="Send a stimulus">
+    <div class="chips-row">
+      <span class="chips-label" id="chips-label">Stimulate directly:</span>
+      <div id="channel-chips" class="channel-chips" role="group" aria-labelledby="chips-label"></div>
+    </div>
+    <form id="talk-form" class="talk-form" novalidate>
+      <label for="message" class="sr-only">Message to the fly</label>
+      <textarea id="message" name="message" maxlength="500" rows="2"
+        placeholder="Say something to the fly, e.g. here's some sugar water"
+        aria-describedby="form-hint"></textarea>
+      <button type="submit" id="send" class="send">Send</button>
+      <p id="form-hint" class="form-hint"><span id="form-error" class="form-error" role="alert"></span><span id="counter" class="counter">0 / 500</span></p>
+    </form>
+  </section>
+
+  <footer class="foot">
+    <p>Model of anatomical connectivity, not a recording of a living fly.</p>
+    <p>Connectome data: <a href="https://flywire.ai" rel="noopener">FlyWire</a>
+      (Dorkenwald et al. 2024; Schlegel et al. 2024), licensed
+      <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noopener license">CC BY-NC 4.0</a>.
+      Brain model after Shiu et al. 2024.</p>
+  </footer>
+
+  <template id="fly">
+    <svg class="fly" viewBox="0 0 240 150" role="img" aria-label="Fly illustration">
+      <!-- wings: drawn first so the body sits on top -->
+      <g id="wings" class="region">
+        <path class="wing" d="M118 62 C 140 30, 190 22, 214 34 C 200 50, 160 62, 118 64 Z"/>
+        <path class="wing wing-back" d="M122 60 C 150 38, 196 36, 218 48 C 200 60, 162 66, 122 64 Z"/>
+      </g>
+      <!-- mid + hind legs -->
+      <g id="legs" class="region">
+        <path d="M112 84 L 118 104 L 112 126"/>
+        <path d="M124 84 L 138 104 L 140 128"/>
+        <path d="M134 82 L 156 100 L 166 124"/>
+      </g>
+      <!-- body -->
+      <g class="body">
+        <ellipse class="abdomen" cx="166" cy="78" rx="42" ry="20"/>
+        <ellipse class="thorax" cx="118" cy="74" rx="24" ry="17"/>
+        <circle class="head" cx="78" cy="70" r="16"/>
+        <ellipse class="eye" cx="74" cy="66" rx="8" ry="10"/>
+      </g>
+      <!-- front legs -->
+      <g id="front-legs" class="region">
+        <path d="M100 84 L 90 102 L 76 120"/>
+        <path d="M106 86 L 100 106 L 90 126"/>
+      </g>
+      <!-- antennae -->
+      <g id="antennae" class="region">
+        <path d="M68 57 L 60 44 L 54 40"/>
+        <path d="M73 55 L 68 41 L 63 36"/>
+      </g>
+      <!-- proboscis -->
+      <g id="proboscis" class="region">
+        <g class="proboscis-body">
+          <path d="M70 83 L 62 98"/>
+          <path class="labellum" d="M62 98 L 58 104"/>
+        </g>
+        <g class="x-mark" aria-hidden="true">
+          <path d="M44 88 L 52 96 M52 88 L 44 96"/>
+        </g>
+      </g>
+    </svg>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

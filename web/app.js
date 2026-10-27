@@ -1,0 +1,396 @@
+"use strict";
+
+// Talk with a fruit fly: chat page (layout C).
+// All server-provided text is inserted with textContent, never innerHTML.
+
+const MAX_LEN = 500;
+const REGION_TARGETS = {
+  proboscis: ["proboscis"],
+  antennae: ["antennae", "front-legs"],
+  wings: ["wings", "legs"],
+};
+const ALL_TARGETS = ["proboscis", "antennae", "front-legs", "wings", "legs"];
+
+const thread = document.getElementById("thread");
+const form = document.getElementById("talk-form");
+const textarea = document.getElementById("message");
+const counter = document.getElementById("counter");
+const formError = document.getElementById("form-error");
+const chipsBox = document.getElementById("channel-chips");
+const flyTemplate = document.getElementById("fly");
+
+let channels = []; // [{id, label, emoji, example, note}]
+
+// ---------- small DOM helpers ----------
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function channelById(id) {
+  return channels.find((c) => c.id === id);
+}
+
+function fmtHz(x) {
+  const n = Number(x) || 0;
+  return Math.abs(n) < 10 ? n.toFixed(1).replace(/\.0$/, "") : String(Math.round(n));
+}
+
+function fmtDelta(x) {
+  const n = Number(x) || 0;
+  return (n > 0 ? "+" : n < 0 ? "−" : "") + fmtHz(Math.abs(n));
+}
+
+function scrollToEnd() {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // The composer is sticky at the bottom, so scroll the page to its end: the
+  // newest card then sits just above the composer instead of under it.
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+}
+
+// Root IDs are 64-bit and lose precision as JS numbers; keep them as strings.
+function parseResponse(text) {
+  return JSON.parse(text.replace(/"root_id"\s*:\s*(\d+)/g, '"root_id":"$1"'));
+}
+
+// ---------- fly illustration ----------
+
+function makeFly() {
+  const svg = flyTemplate.content.firstElementChild.cloneNode(true);
+  // ids must stay unique in the document: move them to data-part on the clone
+  for (const id of ALL_TARGETS) {
+    const g = svg.querySelector("#" + CSS.escape(id));
+    g.removeAttribute("id");
+    g.dataset.part = id;
+    g.classList.add("region-none");
+  }
+  return svg;
+}
+
+function part(svg, name) {
+  return svg.querySelector('[data-part="' + name + '"]');
+}
+
+function applyBehaviors(svg, behaviors) {
+  const lit = [];
+  for (const b of behaviors) {
+    const targets = REGION_TARGETS[b.region] || [];
+    for (const name of targets) {
+      const g = part(svg, name);
+      if (!g) continue;
+      g.classList.remove("region-up", "region-suppressed", "region-none");
+      g.dataset.behavior = b.id;
+      if (b.state === "up") {
+        g.classList.add("region-up");
+        g.style.setProperty("--glow", String(Math.max(0, Math.min(1, Number(b.glow) || 0))));
+      } else if (b.state === "suppressed") {
+        g.classList.add("region-suppressed");
+      } else {
+        g.classList.add("region-none");
+      }
+    }
+    if (b.state !== "none") lit.push(b.label + " " + (b.state === "up" ? "active" : "suppressed"));
+  }
+  svg.setAttribute("aria-label",
+    "Fly illustration: " + (lit.length ? lit.join(", ") : "no body part lit"));
+}
+
+// ---------- cards ----------
+
+function addUserBubble(text, kind) {
+  const row = el("div", "msg msg-user");
+  const bubble = el("div", "bubble" + (kind === "stim" ? " bubble-stim" : ""), text);
+  row.append(bubble);
+  thread.append(row);
+}
+
+function newCard() {
+  const card = el("article", "card");
+  const row = el("div", "msg msg-fly");
+  row.append(card);
+  thread.append(row);
+  return card;
+}
+
+function showThinking(card) {
+  card.replaceChildren();
+  card.className = "card card-thinking";
+  card.setAttribute("aria-busy", "true");
+  const fly = makeFly();
+  fly.setAttribute("aria-label", "Fly illustration: waiting for the simulation");
+  card.append(fly);
+  const status = el("p", "status");
+  status.append(el("span", "dots", ""), document.createTextNode("simulating 138,584 neurons…"));
+  card.append(status);
+}
+
+function translationChips(translation, viaAI) {
+  const wrap = el("div", "translation");
+  wrap.append(el("span", "translation-label", viaAI ? "AI translation" : "Stimulus"));
+  const list = el("ul", "chip-list");
+  for (const c of translation.channels || []) {
+    const ch = channelById(c.id);
+    const li = el("li", "chip chip-static");
+    if (ch && ch.emoji) {
+      const em = el("span", "emoji", ch.emoji);
+      em.setAttribute("aria-hidden", "true");
+      li.append(em, document.createTextNode(" "));
+    }
+    li.append(document.createTextNode(c.id + " · " + c.intensity));
+    list.append(li);
+  }
+  wrap.append(list);
+  return wrap;
+}
+
+function behaviorLine(b) {
+  const p = el("p", "behavior behavior-" + b.state);
+  const label = el("strong", null, b.label);
+  p.append(label);
+  if (b.state === "suppressed") p.append(el("span", "tag tag-suppressed", "suppressed"));
+  const parts = (b.readout || []).map((r) =>
+    r.name + " " + fmtHz(r.rate_hz) + " ± " + fmtHz(r.std_hz) + " Hz (baseline " + fmtHz(r.baseline_hz) + ")");
+  p.append(document.createTextNode(" · " + parts.join(", ")));
+  return p;
+}
+
+function detailsBlock(res) {
+  const details = el("details", "details");
+  details.append(el("summary", null, "Details"));
+
+  const reading = res.reading;
+  if (reading) {
+    // every readout, including behaviors that stayed below threshold
+    const h = el("h3", null, "Behavior readouts");
+    const ul = el("ul", "plain");
+    for (const b of reading.behaviors) {
+      const li = el("li");
+      li.append(el("span", null, b.label + " — " + b.state + (b.state === "up" ? " (glow " + Number(b.glow).toFixed(2) + ")" : "")));
+      for (const r of b.readout || []) {
+        li.append(el("div", "mono small",
+          r.name + ": " + fmtHz(r.rate_hz) + " ± " + fmtHz(r.std_hz) + " Hz, baseline " + fmtHz(r.baseline_hz) + " Hz"));
+      }
+      ul.append(li);
+    }
+    details.append(h, ul);
+
+    if (reading.top_neurons && reading.top_neurons.length) {
+      details.append(el("h3", null, "Top " + reading.top_neurons.length + " neurons by change"));
+      const scroller = el("div", "table-scroll");
+      const table = el("table", "neurons");
+      const thead = el("thead");
+      const tr = el("tr");
+      for (const t of ["Cell type", "Root ID", "Rate (Hz)", "Δ vs baseline"]) {
+        const th = el("th", null, t);
+        th.scope = "col";
+        tr.append(th);
+      }
+      thead.append(tr);
+      const tbody = el("tbody");
+      for (const n of reading.top_neurons) {
+        const row = el("tr");
+        row.append(
+          el("td", null, n.cell_type || "—"),
+          el("td", "mono", n.root_id),
+          el("td", "num", fmtHz(n.rate_hz)),
+          el("td", "num " + (n.delta_hz < 0 ? "neg" : "pos"), fmtDelta(n.delta_hz)),
+        );
+        tbody.append(row);
+      }
+      table.append(thead, tbody);
+      scroller.append(table);
+      details.append(scroller);
+    }
+  }
+
+  if (res.sim_info) {
+    const s = res.sim_info;
+    details.append(el("h3", null, "Simulation"));
+    details.append(el("p", "mono small",
+      s.trials + " trials · " + fmtHz(s.sim_ms) + " ms simulated · " +
+      Number(s.wall_s).toFixed(2) + " s wall · " + (s.cached ? "cached" : "fresh run")));
+  }
+
+  if (res.citations && res.citations.length) {
+    details.append(el("h3", null, "Citations"));
+    const ul = el("ul", "plain small");
+    for (const c of res.citations) ul.append(el("li", null, c));
+    details.append(ul);
+  }
+
+  if (res.notes && res.notes.length) {
+    details.append(el("h3", null, "Notes"));
+    const ul = el("ul", "plain small");
+    for (const n of res.notes) ul.append(el("li", null, n));
+    details.append(ul);
+  }
+  return details;
+}
+
+function examplePrompts() {
+  const ul = el("ul", "examples");
+  for (const ch of channels) {
+    const li = el("li");
+    const btn = el("button", "chip chip-example");
+    btn.type = "button";
+    const em = el("span", "emoji", ch.emoji);
+    em.setAttribute("aria-hidden", "true");
+    btn.append(em, document.createTextNode(" " + ch.example));
+    btn.addEventListener("click", () => sendMessage(ch.example));
+    li.append(btn);
+    ul.append(li);
+  }
+  return ul;
+}
+
+// response: the JSON from /api/talk or /api/stimulate. viaAI: came from /api/talk.
+function renderCard(response, card, viaAI = true) {
+  if (!card) card = newCard();
+  const res = response || {};
+  card.replaceChildren();
+  card.removeAttribute("aria-busy");
+  const fly = makeFly();
+  card.append(fly);
+
+  const translation = res.translation || { channels: [], unmapped: null };
+
+  if (res.error) {
+    card.className = "card card-error";
+    card.append(el("p", "status status-error", "Something went wrong: " + res.error + "."));
+    card.append(el("p", "hint", "The channel chips below the thread still work: they stimulate the brain directly, without the AI translator."));
+    fly.setAttribute("aria-label", "Fly illustration: no result");
+    return card;
+  }
+
+  if (res.reading == null && translation.unmapped) {
+    card.className = "card card-unsensed";
+    card.append(el("p", "status", "The fly can't sense that."));
+    card.append(el("p", "reason", translation.unmapped));
+    card.append(el("p", "hint", "The model only has the inputs below. Try one of these:"));
+    card.append(examplePrompts());
+    fly.setAttribute("aria-label", "Fly illustration: nothing sensed");
+    return card;
+  }
+
+  if (!res.reading) {
+    card.className = "card card-error";
+    card.append(el("p", "status status-error", "No reading came back."));
+    return card;
+  }
+
+  applyBehaviors(fly, res.reading.behaviors || []);
+  card.append(translationChips(translation, viaAI));
+  if (res.notes && res.notes.length) {
+    for (const n of res.notes) card.append(el("p", "note", n));
+  }
+
+  const active = (res.reading.behaviors || []).filter((b) => b.state !== "none");
+  if (active.length === 0) {
+    card.className = "card card-nothing";
+    card.append(el("p", "status", "No behavior crossed the threshold."));
+  } else {
+    card.className = "card card-reading";
+    for (const b of active) card.append(behaviorLine(b));
+  }
+  card.append(detailsBlock(res));
+  return card;
+}
+
+// ---------- network ----------
+
+async function post(path, body, card, viaAI) {
+  showThinking(card);
+  scrollToEnd();
+  let res;
+  try {
+    const r = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (r.status === 422) {
+      res = { error: "the server rejected that input (it must be 1–500 characters)" };
+    } else if (!r.ok) {
+      res = { error: "server error (HTTP " + r.status + ")" };
+    } else {
+      res = parseResponse(await r.text());
+    }
+  } catch (e) {
+    res = { error: "could not reach the server" };
+  }
+  renderCard(res, card, viaAI);
+  scrollToEnd();
+}
+
+function sendMessage(text) {
+  const message = String(text).trim();
+  if (message.length < 1 || message.length > MAX_LEN) {
+    formError.textContent = message.length < 1
+      ? "Type a message first."
+      : "Keep it to " + MAX_LEN + " characters.";
+    textarea.focus();
+    return false;
+  }
+  formError.textContent = "";
+  addUserBubble(message, "text");
+  post("/api/talk", { message }, newCard(), true);
+  return true;
+}
+
+function stimulate(ch) {
+  addUserBubble((ch.emoji ? ch.emoji + " " : "") + ch.label + " · med", "stim");
+  post("/api/stimulate", { channels: [{ id: ch.id, intensity: "med" }] }, newCard(), false);
+}
+
+// ---------- wiring ----------
+
+function updateCounter() {
+  counter.textContent = textarea.value.length + " / " + MAX_LEN;
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (sendMessage(textarea.value)) {
+    textarea.value = "";
+    updateCounter();
+  }
+});
+
+textarea.addEventListener("input", () => {
+  updateCounter();
+  if (formError.textContent) formError.textContent = "";
+});
+
+textarea.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+async function loadChannels() {
+  try {
+    const r = await fetch("/api/channels");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    channels = await r.json();
+  } catch (e) {
+    chipsBox.append(el("span", "form-error", "Could not load channels."));
+    return;
+  }
+  for (const ch of channels) {
+    const btn = el("button", "chip chip-channel");
+    btn.type = "button";
+    const em = el("span", "emoji", ch.emoji);
+    em.setAttribute("aria-hidden", "true");
+    btn.append(em, document.createTextNode(" " + ch.label));
+    if (ch.note) btn.title = ch.note;
+    btn.addEventListener("click", () => stimulate(ch));
+    chipsBox.append(btn);
+  }
+}
+
+loadChannels();
+updateCounter();
