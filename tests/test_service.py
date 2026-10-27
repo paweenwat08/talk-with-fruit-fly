@@ -1,0 +1,168 @@
+import threading
+import time
+
+import numpy as np
+import pytest
+from scipy.sparse import csr_matrix
+
+from flybrain import translator
+from flybrain.brain import SimulationTimeout
+from flybrain.models import (Behavior, Channel, Config, FiringRates, SimSettings,
+                             StimulusPlan, Weights)
+from flybrain.service import FlyService
+
+N = 12
+IDS = np.arange(100, 100 + N, dtype=np.int64)
+
+
+def _weights():
+    return Weights(csr_matrix((N, N), dtype=np.float32), IDS,
+                   [f"T{i}" for i in range(N)], {int(r): i for i, r in enumerate(IDS)})
+
+
+def _ch(cid, root, note=None, **kw):
+    return Channel(id=cid, label=cid, emoji="", example="", meaning="", root_ids=[root],
+                   rates_hz={"low": 50.0, "med": 100.0, "high": 200.0},
+                   citation=f"cite-{cid}", note=note, **kw)
+
+
+def _config():
+    b = Behavior(id="feeding", label="Feeding", region="proboscis",
+                 readout=[{"name": "MN9", "root_ids": [100, 101]}],
+                 threshold_hz=5.0, glow_full_hz=50.0, citation="cite-feeding")
+    chans = {"sugar": _ch("sugar", 102), "water": _ch("water", 103),
+             "bitter": _ch("bitter", 104),
+             "looming": _ch("looming", 105, note="shortcut", max_trials=2, max_sim_ms=500.0)}
+    return Config(channels=chans, behaviors={"feeding": b}, disabled={"x": "no"})
+
+
+class Sim:
+    def __init__(self, delay=0.0, fail_first=False):
+        self.calls = []
+        self.delay = delay
+        self.fail_first = fail_first
+        self.active = 0
+        self.overlap = False
+
+    def __call__(self, weights, inputs, settings):
+        self.active += 1
+        if self.active > 1:
+            self.overlap = True
+        try:
+            self.calls.append((dict(inputs), settings))
+            if self.fail_first and len(self.calls) == 2:  # call 1 is the baseline
+                raise SimulationTimeout("too slow")
+            time.sleep(self.delay)
+            a = np.zeros(N)
+            if 102 - 100 in inputs:
+                a[0] = a[1] = 25.0
+            if 104 - 100 in inputs:
+                a[0] = a[1] = a[0] * 0.2
+            return FiringRates(a, np.ones(N))
+        finally:
+            self.active -= 1
+
+
+def _svc(sim, translate=None):
+    plans = translate or (lambda text, config: StimulusPlan([("sugar", "high")], None))
+    return FlyService(_weights(), _config(), SimSettings(), translate_fn=plans, simulate_fn=sim)
+
+
+def test_unmapped_skips_simulation():
+    sim = Sim()
+    svc = _svc(sim, lambda t, c: StimulusPlan([], "blah"))
+    out = svc.talk("hi")
+    assert len(sim.calls) == 1
+    assert out["reading"] is None and out["sim_info"] is None and out["error"] is None
+    assert out["translation"] == {"channels": [], "unmapped": "blah"}
+
+
+def test_cache_hit():
+    sim = Sim()
+    svc = _svc(sim)
+    a = svc.talk("sugar")
+    b = svc.talk("sugar")
+    assert len(sim.calls) == 2
+    assert a["sim_info"]["cached"] is False and b["sim_info"]["cached"] is True
+    assert a["reading"] == b["reading"]
+    assert a["translation"]["channels"] == [{"id": "sugar", "intensity": "high"}]
+    assert "cite-sugar" in a["citations"] and "cite-feeding" in a["citations"]
+
+
+def test_bitter_triggers_comparison_run():
+    sim = Sim()
+    svc = _svc(sim, lambda t, c: StimulusPlan([("sugar", "high"), ("bitter", "med")], None))
+    out = svc.talk("x")
+    assert len(sim.calls) == 3
+    assert out["reading"]["behaviors"][0]["state"] == "suppressed"
+    svc.talk("x")
+    assert len(sim.calls) == 3
+
+
+def test_bitter_alone_no_comparison():
+    sim = Sim()
+    svc = _svc(sim)
+    svc.stimulate([("bitter", "low")])
+    assert len(sim.calls) == 2
+
+
+def test_translator_unavailable_error():
+    def boom(t, c):
+        raise translator.TranslatorUnavailable("no key")
+    out = _svc(Sim(), boom).talk("x")
+    assert out["error"] == "translator unavailable" and out["reading"] is None
+
+
+def test_sim_failure_releases_lock():
+    svc = _svc(Sim(fail_first=True))
+    bad = svc.stimulate([("sugar", "low")])
+    assert bad["error"].startswith("simulation failed:") and bad["reading"] is None
+    ok = svc.stimulate([("sugar", "med")])
+    assert ok["error"] is None and ok["reading"] is not None
+
+
+def test_unknown_channel():
+    sim = Sim()
+    out = _svc(sim).stimulate([("nope", "low")])
+    assert out["error"] == "unknown channel: nope" and out["reading"] is None
+    assert len(sim.calls) == 1
+
+
+def test_capped_settings_reported_and_notes():
+    sim = Sim()
+    out = _svc(sim).stimulate([("looming", "high")])
+    assert out["sim_info"]["trials"] == 2 and out["sim_info"]["sim_ms"] == 500.0
+    assert out["notes"] == ["shortcut"]
+
+
+def test_cache_bounded():
+    sim = Sim()
+    svc = _svc(sim)
+    for i in range(70):
+        svc._cache[("k", i)] = None
+        svc._cache_put(("k", i), None)
+    assert len(svc._cache) == 64
+
+
+def test_concurrent_requests_serialized():
+    sim = Sim(delay=0.2)
+    svc = _svc(sim)
+    results = {}
+
+    def run(name, ch):
+        results[name] = svc.stimulate([(ch, "high")])
+
+    ts = [threading.Thread(target=run, args=("a", "sugar")),
+          threading.Thread(target=run, args=("b", "water"))]
+    for t in ts:
+        t.start()
+    time.sleep(0.05)
+    assert svc.queue_position() == 1
+    for t in ts:
+        t.join()
+    assert not sim.overlap
+    assert svc.queue_position() == 0
+    assert results["a"]["translation"]["channels"][0]["id"] == "sugar"
+    assert results["b"]["translation"]["channels"][0]["id"] == "water"
+    assert results["a"]["reading"]["behaviors"][0]["state"] == "up"
+    assert results["b"]["reading"]["behaviors"][0]["state"] == "none"

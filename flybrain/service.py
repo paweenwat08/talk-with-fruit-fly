@@ -1,0 +1,127 @@
+import threading
+import time
+from collections import OrderedDict
+
+from flybrain import brain, translator
+from flybrain.models import StimulusPlan
+from flybrain.readout import read
+from flybrain.stimulus import plan_to_inputs, settings_for
+
+CACHE_SIZE = 64
+
+
+class FlyService:
+    """Glue: translate -> simulate (one at a time, cached) -> read out."""
+
+    def __init__(self, weights, config, settings, translate_fn=translator.translate,
+                 simulate_fn=brain.simulate):
+        self.weights = weights
+        self.config = config
+        self.settings = settings
+        self._translate = translate_fn
+        self._simulate = simulate_fn
+        self._sim_lock = threading.Lock()
+        self._wait_lock = threading.Lock()
+        self._waiting = 0
+        self._cache: OrderedDict = OrderedDict()  # guarded by _sim_lock
+        self.baseline = simulate_fn(weights, {}, settings)
+
+    def queue_position(self) -> int:
+        with self._wait_lock:
+            return self._waiting
+
+    def talk(self, message: str) -> dict:
+        try:
+            plan = self._translate(message, self.config)
+        except translator.TranslatorUnavailable:
+            return self._response(StimulusPlan([], None), error="translator unavailable")
+        return self._run(plan)
+
+    def stimulate(self, channels: list) -> dict:
+        plan = StimulusPlan([tuple(c) for c in channels], None)
+        for cid, _ in plan.channels:
+            if cid not in self.config.channels:
+                return self._response(plan, error=f"unknown channel: {cid}")
+        return self._run(plan)
+
+    # -- internals ---------------------------------------------------------
+
+    def _response(self, plan, reading=None, sim_info=None, citations=None, notes=None,
+                  error=None) -> dict:
+        return {
+            "translation": {
+                "channels": [{"id": c, "intensity": i} for c, i in plan.channels],
+                "unmapped": plan.unmapped,
+            },
+            "reading": reading,
+            "sim_info": sim_info,
+            "citations": citations or [],
+            "notes": notes or [],
+            "error": error,
+        }
+
+    def _run(self, plan: StimulusPlan) -> dict:
+        plan = StimulusPlan(sorted(set(plan.channels)), plan.unmapped)
+        if not plan.channels:
+            return self._response(plan)
+        ids = {c for c, _ in plan.channels}
+        comparison_plan = None
+        if "bitter" in ids and ids & {"sugar", "water"}:
+            comparison_plan = StimulusPlan([c for c in plan.channels if c[0] != "bitter"], None)
+
+        with self._wait_lock:
+            self._waiting += 1
+        try:
+            self._sim_lock.acquire()
+        finally:
+            with self._wait_lock:
+                self._waiting -= 1
+        try:
+            start = time.perf_counter()
+            ran = []
+            rates = self._rates(plan, ran)
+            comparison = self._rates(comparison_plan, ran) if comparison_plan else None
+            reading = read(rates, self.baseline, self.config, self.weights, comparison)
+            wall = time.perf_counter() - start
+            used = settings_for(plan, self.config, self.settings)
+        except Exception as e:  # incl. SimulationTimeout
+            return self._response(plan, error=f"simulation failed: {e}")
+        finally:
+            self._sim_lock.release()
+
+        citations, notes = [], []
+        for cid, _ in plan.channels:
+            ch = self.config.channels[cid]
+            citations.append(ch.citation)
+            if ch.note:
+                notes.append(ch.note)
+        for b in reading.behaviors:
+            if b["state"] != "none":
+                citations.append(self.config.behaviors[b["id"]].citation)
+        return self._response(
+            plan,
+            reading={"behaviors": reading.behaviors, "top_neurons": reading.top_neurons},
+            sim_info={"trials": used.trials, "sim_ms": used.sim_ms,
+                      "wall_s": round(wall, 2), "cached": not ran},
+            citations=list(dict.fromkeys(citations)),
+            notes=notes,
+        )
+
+    def _rates(self, plan, ran: list):
+        """Cached or simulated rates for a plan. Caller holds _sim_lock."""
+        key = tuple(sorted(plan.channels))
+        if key in self._cache:
+            self._cache.move_to_end(key)
+            return self._cache[key]
+        settings = settings_for(plan, self.config, self.settings)
+        rates = self._simulate(self.weights, plan_to_inputs(plan, self.config, self.weights.index_of),
+                               settings)
+        ran.append(key)
+        self._cache_put(key, rates)
+        return rates
+
+    def _cache_put(self, key, rates) -> None:
+        self._cache[key] = rates
+        self._cache.move_to_end(key)
+        while len(self._cache) > CACHE_SIZE:
+            self._cache.popitem(last=False)
