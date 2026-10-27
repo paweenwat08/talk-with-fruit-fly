@@ -56,3 +56,9 @@ class SimSettings:
 class FiringRates:
     mean_hz: np.ndarray  # length N, mean over trials
     std_hz: np.ndarray  # length N, population std over trials
+
+
+@dataclass
+class StimulusPlan:
+    channels: list  # [(channel_id, intensity)], intensity in low|med|high
+    unmapped: str | None  # part of the message no channel covers, if any

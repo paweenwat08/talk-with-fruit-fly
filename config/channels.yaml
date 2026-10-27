@@ -196,7 +196,7 @@ behaviors:
       - name: MN9 (left)
         root_ids: [720575940660219265]
     threshold_hz: 5
-    glow_full_hz: 50
+    glow_full_hz: 200
     citation: "Shiu et al. 2024, philshiu/Drosophila_brain_model@91bdd1e figures.ipynb, Figure 1E/3A `id_mn9` and Figure 2 `ids_mn9` (MN9 left and right; the released code reads out no other feeding motor neuron). Dropped, not in data/processed/neuron_index.parquet: 720575940645521262."
   antennal_grooming:
     label: Antennal grooming
@@ -205,7 +205,7 @@ behaviors:
       - name: aDN1
         root_ids: [720575940616185531]
     threshold_hz: 5
-    glow_full_hz: 50
+    glow_full_hz: 20
     citation: "Shiu et al. 2024, philshiu/Drosophila_brain_model@91bdd1e figures.ipynb, Figure 5C/5D `id_DN1_1` (aDN1; the notebook comment above it says 'MN9' by copy-paste)."
   escape:
     label: Escape takeoff
@@ -214,5 +214,5 @@ behaviors:
       - name: Giant Fiber (DNp01)
         root_ids: [720575940622838154, 720575940632499757]
     threshold_hz: 5
-    glow_full_hz: 50
+    glow_full_hz: 370
     citation: "data/raw/consolidated_cell_types.csv.gz rows with primary_type == 'DNp01' (additional_type(s) 'Giant_Fiber, GF'); no rows use primary_type 'GF' or 'Giant Fiber'."
