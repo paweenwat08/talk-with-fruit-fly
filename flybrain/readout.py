@@ -13,10 +13,9 @@ def read(rates, baseline, config, weights, comparison=None):
         cur = float(rates.mean_hz[allidx].mean())
         delta = cur - float(baseline.mean_hz[allidx].mean())
         state, glow = "none", 0.0
-        if comparison is not None:
+        drop = None
+        if b.suppressible and comparison is not None:
             drop = float(comparison.mean_hz[allidx].mean()) - cur
-        else:
-            drop = None
         if drop is not None and drop > b.threshold_hz:
             state, glow = "suppressed", float(np.clip(drop / b.glow_full_hz, 0, 1))
         elif delta >= b.threshold_hz:

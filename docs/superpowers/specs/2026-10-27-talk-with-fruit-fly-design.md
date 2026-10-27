@@ -141,6 +141,8 @@ Built by `scripts/build_brain_weights.py`:
 
 ### Engine
 
+Amended 2026-10-27: implemented with scipy.sparse (user-approved) instead of PyTorch; no GPU path.
+
 - PyTorch sparse matrix–dense matrix product. The state is shaped `[N, trials]`, so all trials run in one batch. The GPU is used if present, otherwise the CPU.
 - Each step, only the spike vector of that step propagates. Delay is implemented as a ring buffer of 18 steps.
 - Stimulated neurons receive independent Poisson spike trains at the channel rate, injected as excitatory input.

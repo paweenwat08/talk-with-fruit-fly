@@ -306,28 +306,31 @@ function setBusy(on) {
 
 async function post(path, body, card, viaAI) {
   setBusy(true);
-  showThinking(card);
-  scrollToEnd();
-  let res;
   try {
-    const r = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (r.status === 422) {
-      res = { error: "the server rejected that input (it must be 1–500 characters)" };
-    } else if (!r.ok) {
-      res = { error: "server error (HTTP " + r.status + ")" };
-    } else {
-      res = await r.json();
+    showThinking(card);
+    scrollToEnd();
+    let res;
+    try {
+      const r = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (r.status === 422) {
+        res = { error: "the server rejected that input (it must be 1–500 characters)" };
+      } else if (!r.ok) {
+        res = { error: "server error (HTTP " + r.status + ")" };
+      } else {
+        res = await r.json();
+      }
+    } catch (e) {
+      res = { error: "could not reach the server" };
     }
-  } catch (e) {
-    res = { error: "could not reach the server" };
+    renderCard(res, card, viaAI);
+    scrollToEnd();
+  } finally {
+    setBusy(false);
   }
-  renderCard(res, card, viaAI);
-  setBusy(false);
-  scrollToEnd();
 }
 
 function sendMessage(text) {
@@ -336,8 +339,9 @@ function sendMessage(text) {
     return false;
   }
   const message = String(text).trim();
-  if (message.length < 1 || message.length > MAX_LEN) {
-    formError.textContent = message.length < 1
+  const length = [...message].length; // code points, as the server counts characters
+  if (length < 1 || length > MAX_LEN) {
+    formError.textContent = length < 1
       ? "Type a message first."
       : "Keep it to " + MAX_LEN + " characters.";
     textarea.focus();
@@ -359,7 +363,7 @@ function stimulate(ch) {
 // ---------- wiring ----------
 
 function updateCounter() {
-  counter.textContent = textarea.value.length + " / " + MAX_LEN;
+  counter.textContent = [...textarea.value].length + " / " + MAX_LEN;
 }
 
 form.addEventListener("submit", (e) => {

@@ -48,6 +48,20 @@ def _chip_intensity(cid: str, entry: dict) -> str:
     return value
 
 
+def _min_intensity(cid: str, entry: dict) -> str | None:
+    value = entry.get("min_intensity")
+    if value is not None and value not in INTENSITIES:
+        raise ValueError(f"channel '{cid}' min_intensity must be one of {INTENSITIES}, got {value!r}")
+    return value
+
+
+def _suppressible(bid: str, entry: dict) -> bool:
+    value = entry.get("suppressible", False)
+    if not isinstance(value, bool):
+        raise ValueError(f"behavior '{bid}' suppressible must be true or false, got {value!r}")
+    return value
+
+
 def load_config(path: Path, index_of: dict[int, int]) -> Config:
     path = Path(path)
     if not path.exists():
@@ -68,6 +82,7 @@ def load_config(path: Path, index_of: dict[int, int]) -> Config:
             max_trials=_cap(cid, e, "max_trials", int),
             max_sim_ms=_cap(cid, e, "max_sim_ms", float),
             chip_intensity=_chip_intensity(cid, e),
+            min_intensity=_min_intensity(cid, e),
         )
         reason = _problem(ch.root_ids, index_of)
         if reason:
@@ -80,16 +95,20 @@ def load_config(path: Path, index_of: dict[int, int]) -> Config:
         _require("behavior", bid, e, BEHAVIOR_KEYS)
         if e["region"] not in REGIONS:
             raise ValueError(f"behavior '{bid}' region must be one of {REGIONS}")
-        readout = []
+        readout, empty = [], []
         for item in e["readout"] or []:
             _require("behavior readout", bid, item, ("name", "root_ids"))
             readout.append({"name": item["name"], "root_ids": [int(i) for i in item["root_ids"] or []]})
+            if not readout[-1]["root_ids"]:
+                empty.append(str(item["name"]))
         b = Behavior(
             id=bid, label=e["label"], region=e["region"], readout=readout,
             threshold_hz=float(e["threshold_hz"]), glow_full_hz=float(e["glow_full_hz"]),
-            citation=e["citation"],
+            citation=e["citation"], suppressible=_suppressible(bid, e),
         )
         reason = _problem([i for r in readout for i in r["root_ids"]], index_of)
+        if empty:
+            reason = f"readout item(s) with no root IDs: {', '.join(empty)}"
         if reason:
             log.warning("behavior %s disabled: %s", bid, reason)
             disabled[bid] = reason

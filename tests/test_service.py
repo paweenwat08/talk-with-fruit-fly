@@ -29,10 +29,12 @@ def _ch(cid, root, note=None, **kw):
 def _config():
     b = Behavior(id="feeding", label="Feeding", region="proboscis",
                  readout=[{"name": "MN9", "root_ids": [100, 101]}],
-                 threshold_hz=5.0, glow_full_hz=50.0, citation="cite-feeding")
+                 threshold_hz=5.0, glow_full_hz=50.0, citation="cite-feeding",
+                 suppressible=True)
     chans = {"sugar": _ch("sugar", 102), "water": _ch("water", 103),
              "bitter": _ch("bitter", 104),
-             "looming": _ch("looming", 105, note="shortcut", max_trials=2, max_sim_ms=500.0)}
+             "looming": _ch("looming", 105, note="shortcut", max_trials=2, max_sim_ms=500.0),
+             "antenna_touch": _ch("antenna_touch", 106, min_intensity="high")}
     return Config(channels=chans, behaviors={"feeding": b}, disabled={"x": "no"})
 
 
@@ -66,6 +68,20 @@ class Sim:
 def _svc(sim, translate=None):
     plans = translate or (lambda text, config: StimulusPlan([("sugar", "high")], None))
     return FlyService(_weights(), _config(), SimSettings(), translate_fn=plans, simulate_fn=sim)
+
+
+def test_talk_applies_intensity_floor():
+    sim = Sim()
+    svc = _svc(sim, lambda t, c: StimulusPlan([("antenna_touch", "low")], None))
+    out = svc.talk("touch")
+    assert out["translation"]["channels"] == [{"id": "antenna_touch", "intensity": "high"}]
+    assert sim.calls[1][0] == {106 - 100: 200.0}
+
+
+def test_stimulate_applies_intensity_floor():
+    sim = Sim()
+    out = _svc(sim).stimulate([("antenna_touch", "med")])
+    assert out["translation"]["channels"] == [{"id": "antenna_touch", "intensity": "high"}]
 
 
 def test_unmapped_skips_simulation():

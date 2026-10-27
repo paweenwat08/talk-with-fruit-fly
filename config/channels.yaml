@@ -97,6 +97,7 @@ channels:
       720575940635067034,
     ]
     rates_hz: {low: 50, med: 100, high: 200}
+    min_intensity: high  # below high the grooming readout (aDN1) does not cross threshold
     chip_intensity: high  # aDN1 only crosses threshold at high (med gives no grooming)
     max_sim_ms: 700  # run cap for speed: ~6 s instead of ~10-11 s; aDN1 still > baseline + 10 Hz (paper check)
     citation: "Shiu et al. 2024, philshiu/Drosophila_brain_model@91bdd1e figures.ipynb, Figure 5B `neu_JON_all` = neu_JON_CE + neu_JON_F + neu_JON_D_m. Dropped, not in data/processed/neuron_index.parquet: 720575940626307902, 720575940625733960, 720575940647493241, 720575940623077389, 720575940628359017."
@@ -196,6 +197,7 @@ behaviors:
   feeding:
     label: Feeding (proboscis extension)
     region: proboscis
+    suppressible: true  # bitter-vs-sugar comparison can show it suppressed
     readout:
       - name: MN9 (left)
         root_ids: [720575940660219265]

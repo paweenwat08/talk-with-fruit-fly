@@ -91,6 +91,30 @@ def test_retry_recovers(config):
     assert len(c.calls) == 2
 
 
+@pytest.mark.parametrize("bad", [
+    {"channels": [{"id": 5, "intensity": "low"}], "unmapped": None},
+    {"channels": [{"id": "sugar", "intensity": "low"}], "unmapped": 7},
+])
+def test_non_string_fields_invalid_then_retry(config, bad):
+    good = {"channels": [{"id": "sugar", "intensity": "low"}], "unmapped": None}
+    c = FakeClient(bad, good)
+    assert translate("hi", config, client=c).channels == [("sugar", "low")]
+    assert len(c.calls) == 2
+
+
+def test_default_client_has_timeout_and_one_retry(config, monkeypatch):
+    seen = {}
+
+    class Stub(FakeClient):
+        def __init__(self, **kw):
+            seen.update(kw)
+            super().__init__({"channels": [], "unmapped": "x"})
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setattr(translator.anthropic, "Anthropic", Stub)
+    translate("hi", config)
+    assert seen == {"timeout": 20.0, "max_retries": 1}
+
+
 def test_no_tool_use_block_is_invalid(config):
     class NoTool(FakeClient):
         def create(self, **kw):
@@ -126,6 +150,7 @@ LIVE_CASES = [
     ("have a drink of water", {"water"}),
     ("tastes sweet like honey", {"sugar"}),
     ("something is touching your feelers", {"antenna_touch"}),
+    ("something touches your antenna", {"antenna_touch"}),
     ("how do you feel?", set()),
     ("what's your name?", set()),
 ]

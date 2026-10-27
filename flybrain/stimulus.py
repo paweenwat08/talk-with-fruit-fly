@@ -9,6 +9,20 @@ def _channel(config: Config, cid: str) -> Channel:
     return config.channels[cid]
 
 
+_ORDER = {"low": 0, "med": 1, "high": 2}
+
+
+def apply_floors(plan: StimulusPlan, config: Config) -> StimulusPlan:
+    """Raise each channel's intensity to its `min_intensity` floor (never lowers it)."""
+    channels = []
+    for cid, intensity in plan.channels:
+        floor = config.channels[cid].min_intensity if cid in config.channels else None
+        if floor is not None and _ORDER[intensity] < _ORDER[floor]:
+            intensity = floor
+        channels.append((cid, intensity))
+    return StimulusPlan(channels, plan.unmapped)
+
+
 def plan_to_inputs(plan: StimulusPlan, config: Config, index_of: dict[int, int]) -> dict[int, float]:
     """Map a plan's (channel, intensity) pairs to {row index: Poisson rate in Hz}.
 

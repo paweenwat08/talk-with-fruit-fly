@@ -26,6 +26,7 @@ class Channel:
     max_trials: int | None = None  # optional per-channel run cap (speed)
     max_sim_ms: float | None = None  # optional per-channel run cap (speed)
     chip_intensity: str = "med"  # intensity the UI chip sends: low|med|high
+    min_intensity: str | None = None  # floor applied to every plan: low|med|high
 
 
 @dataclass
@@ -37,6 +38,7 @@ class Behavior:
     threshold_hz: float
     glow_full_hz: float
     citation: str
+    suppressible: bool = False  # may show "suppressed" in a with/without comparison
 
 
 @dataclass

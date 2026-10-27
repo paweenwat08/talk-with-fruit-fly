@@ -59,9 +59,9 @@ def _valid(raw) -> bool:
     if not isinstance(raw, dict) or not isinstance(raw.get("channels"), list):
         return False
     return all(
-        isinstance(i, dict) and "id" in i and i.get("intensity") in INTENSITIES
+        isinstance(i, dict) and isinstance(i.get("id"), str) and i.get("intensity") in INTENSITIES
         for i in raw["channels"]
-    )
+    ) and (raw.get("unmapped") is None or isinstance(raw["unmapped"], str))
 
 
 def normalize(raw: dict, config: Config) -> StimulusPlan:
@@ -98,7 +98,7 @@ def translate(text: str, config: Config, client=None) -> StimulusPlan:
     if client is None:
         if not os.environ.get("ANTHROPIC_API_KEY"):
             raise TranslatorUnavailable("ANTHROPIC_API_KEY is not set")
-        client = anthropic.Anthropic()
+        client = anthropic.Anthropic(timeout=20.0, max_retries=1)
     for _ in range(2):
         try:
             raw = _call(client, text, config)

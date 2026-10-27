@@ -93,6 +93,49 @@ def test_chip_intensity_invalid_raise(tmp_path, value):
         load_config(_with_caps(tmp_path, f"    chip_intensity: {value}\n"), INDEX_OF)
 
 
+def test_min_intensity_default_none(config):
+    assert config.channels["good"].min_intensity is None
+
+
+def test_min_intensity_parsed(tmp_path):
+    path = _with_caps(tmp_path, "    min_intensity: high\n")
+    assert load_config(path, INDEX_OF).channels["good"].min_intensity == "high"
+
+
+@pytest.mark.parametrize("value", ["max", "HIGH", "1", "true"])
+def test_min_intensity_invalid_raise(tmp_path, value):
+    with pytest.raises(ValueError, match="good"):
+        load_config(_with_caps(tmp_path, f"    min_intensity: {value}\n"), INDEX_OF)
+
+
+def _with_behavior(tmp_path, old, new):
+    text = FIXTURE.read_text().replace(old, new, 1)
+    path = tmp_path / "beh.yaml"
+    path.write_text(text)
+    return path
+
+
+def test_suppressible_default_false_and_parsed(config, tmp_path):
+    assert config.behaviors["act"].suppressible is False
+    path = _with_behavior(tmp_path, "    threshold_hz: 5\n", "    threshold_hz: 5\n    suppressible: true\n")
+    assert load_config(path, INDEX_OF).behaviors["act"].suppressible is True
+
+
+@pytest.mark.parametrize("value", ["yes please", "1", "0"])
+def test_suppressible_non_bool_raises(tmp_path, value):
+    path = _with_behavior(tmp_path, "    threshold_hz: 5\n", f"    threshold_hz: 5\n    suppressible: {value}\n")
+    with pytest.raises(ValueError, match="act"):
+        load_config(path, INDEX_OF)
+
+
+def test_empty_readout_root_ids_disables_behavior(tmp_path):
+    path = _with_behavior(tmp_path, "      - {name: N1, root_ids: [1]}\n",
+                          "      - {name: N1, root_ids: [1]}\n      - {name: N2, root_ids: []}\n")
+    config = load_config(path, INDEX_OF)
+    assert "act" not in config.behaviors
+    assert "N2" in config.disabled["act"]
+
+
 @pytest.mark.skipif(not REAL_INDEX.exists(), reason="neuron index not built")
 def test_real_config_loads():
     ids = pd.read_parquet(REAL_INDEX, columns=["root_id"]).root_id
@@ -104,3 +147,6 @@ def test_real_config_loads():
     assert "feeding" in config.behaviors
     if "antenna_touch" in config.channels:
         assert config.channels["antenna_touch"].chip_intensity == "high"
+    assert config.behaviors["feeding"].suppressible is True
+    if "antenna_touch" in config.channels:
+        assert config.channels["antenna_touch"].min_intensity == "high"

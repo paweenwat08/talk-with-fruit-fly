@@ -5,7 +5,7 @@ from collections import OrderedDict
 from flybrain import brain, translator
 from flybrain.models import StimulusPlan
 from flybrain.readout import read
-from flybrain.stimulus import plan_to_inputs, settings_for
+from flybrain.stimulus import apply_floors, plan_to_inputs, settings_for
 
 CACHE_SIZE = 64
 
@@ -35,14 +35,14 @@ class FlyService:
             plan = self._translate(message, self.config)
         except translator.TranslatorUnavailable:
             return self._response(StimulusPlan([], None), error="translator unavailable")
-        return self._run(plan)
+        return self._run(apply_floors(plan, self.config))
 
     def stimulate(self, channels: list) -> dict:
         plan = StimulusPlan([tuple(c) for c in channels], None)
         for cid, _ in plan.channels:
             if cid not in self.config.channels:
                 return self._response(plan, error=f"unknown channel: {cid}")
-        return self._run(plan)
+        return self._run(apply_floors(plan, self.config))
 
     # -- internals ---------------------------------------------------------
 

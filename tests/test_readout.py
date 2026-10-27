@@ -19,11 +19,11 @@ def _weights():
     )
 
 
-def _config():
+def _config(suppressible=True):
     b = Behavior(
         id="feeding", label="Feeding", region="proboscis",
         readout=[{"name": "MN9", "root_ids": [100, 101]}],
-        threshold_hz=5.0, glow_full_hz=50.0, citation="x",
+        threshold_hz=5.0, glow_full_hz=50.0, citation="x", suppressible=suppressible,
     )
     return Config(channels={}, behaviors={"feeding": b}, disabled={})
 
@@ -56,6 +56,14 @@ def test_suppressed():
     b = r.behaviors[0]
     assert b["state"] == "suppressed"
     assert b["glow"] == 0.6
+
+
+def test_non_suppressible_never_suppressed():
+    r = read(_rates({0: 10, 1: 10}), _rates({0: 10, 1: 10}), _config(suppressible=False),
+             _weights(), comparison=_rates({0: 40, 1: 40}))
+    b = r.behaviors[0]
+    assert b["state"] == "none"
+    assert b["glow"] == 0.0
 
 
 def test_top_neurons_sorted_and_capped():

@@ -18,7 +18,7 @@ INDEX_FILE = OUTPUT_DIR / "neuron_index.parquet"
 
 for path in (CONNECTIONS_FILE, CELL_TYPES_FILE):
     if not path.is_file():
-        raise FileNotFoundError(path)
+        raise FileNotFoundError(f"{path} (get it with scripts/download_codex.py, see docs/dataset.md)")
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
