@@ -1,0 +1,109 @@
+"""Claude stimulus translator: free text -> StimulusPlan. Never sees simulation results."""
+import os
+
+import anthropic
+
+from .models import Config, StimulusPlan
+
+INTENSITIES = {"low": 0, "med": 1, "high": 2}
+NO_CHANNEL = "no sensory channel for this"
+TOOL_NAME = "report_stimuli"
+
+
+class TranslatorUnavailable(Exception):
+    """No API key, or the Claude API / connection failed."""
+
+
+def _system_prompt(config: Config) -> str:
+    lines = [f"- {c.id} ({c.label}): {c.meaning}" for c in config.channels.values()]
+    return (
+        "You translate a person's message to a fruit fly into the sensory stimuli the fly "
+        "would physically experience. The message may be in any language.\n\n"
+        "Available sensory channels:\n" + "\n".join(lines) + "\n\n"
+        "Rules:\n"
+        "- Map only to the channels listed above; never invent a channel.\n"
+        "- For each channel you use, pick an intensity: low, med or high.\n"
+        "- If nothing a fly could physically sense is described (feelings, questions, "
+        "abstract talk), return no channels and set `unmapped` to a short reason that "
+        "names the closest channels the person could try.\n"
+        "- Respond only by calling the " + TOOL_NAME + " tool."
+    )
+
+
+def _tool(config: Config) -> dict:
+    return {
+        "name": TOOL_NAME,
+        "description": "Report the sensory stimuli to deliver to the fly.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "channels": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string", "enum": list(config.channels)},
+                            "intensity": {"type": "string", "enum": list(INTENSITIES)},
+                        },
+                        "required": ["id", "intensity"],
+                    },
+                },
+                "unmapped": {"type": ["string", "null"]},
+            },
+            "required": ["channels"],
+        },
+    }
+
+
+def _valid(raw) -> bool:
+    if not isinstance(raw, dict) or not isinstance(raw.get("channels"), list):
+        return False
+    return all(
+        isinstance(i, dict) and "id" in i and i.get("intensity") in INTENSITIES
+        for i in raw["channels"]
+    )
+
+
+def normalize(raw: dict, config: Config) -> StimulusPlan:
+    best: dict[str, str] = {}
+    for item in raw.get("channels", []):
+        cid, inten = item["id"], item["intensity"]
+        if cid not in config.channels:
+            continue
+        if cid not in best or INTENSITIES[inten] > INTENSITIES[best[cid]]:
+            best[cid] = inten
+    if best:
+        return StimulusPlan(channels=list(best.items()), unmapped=None)
+    return StimulusPlan(channels=[], unmapped=(raw.get("unmapped") or "").strip() or NO_CHANNEL)
+
+
+def _call(client, text: str, config: Config):
+    resp = client.messages.create(
+        model=os.environ.get("FLYBRAIN_MODEL", "claude-opus-5-5"),
+        max_tokens=500,
+        system=_system_prompt(config),
+        tools=[_tool(config)],
+        # Forced tool_choice ({"type":"tool"}) returns 400 on claude-opus-5-5; "auto" plus
+        # the system-prompt instruction is the supported form. Bad output is retried.
+        tool_choice={"type": "auto"},
+        messages=[{"role": "user", "content": text}],
+    )
+    for block in resp.content:
+        if getattr(block, "type", None) == "tool_use":
+            return block.input
+    return None
+
+
+def translate(text: str, config: Config, client=None) -> StimulusPlan:
+    if client is None:
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            raise TranslatorUnavailable("ANTHROPIC_API_KEY is not set")
+        client = anthropic.Anthropic()
+    for _ in range(2):
+        try:
+            raw = _call(client, text, config)
+        except anthropic.AnthropicError as e:
+            raise TranslatorUnavailable(str(e)) from e
+        if _valid(raw):
+            return normalize(raw, config)
+    return StimulusPlan(channels=[], unmapped=NO_CHANNEL)

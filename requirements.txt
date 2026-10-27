@@ -3,3 +3,4 @@ scipy
 pyarrow
 pytest
 pyyaml
+anthropic
