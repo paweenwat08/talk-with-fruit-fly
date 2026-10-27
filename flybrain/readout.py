@@ -34,6 +34,6 @@ def read(rates, baseline, config, weights, comparison=None):
         })
     d = rates.mean_hz - baseline.mean_hz
     order = np.lexsort((weights.root_ids, -np.abs(d)))[:TOP_N]
-    top = [{"root_id": int(weights.root_ids[i]), "cell_type": weights.cell_types[i],
+    top = [{"root_id": str(int(weights.root_ids[i])), "cell_type": weights.cell_types[i],
             "rate_hz": float(rates.mean_hz[i]), "delta_hz": float(d[i])} for i in order]
     return Reading(behaviors=behaviors, top_neurons=top)

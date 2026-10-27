@@ -78,6 +78,21 @@ def test_run_caps_invalid_raise(tmp_path, caps):
         load_config(_with_caps(tmp_path, caps), INDEX_OF)
 
 
+def test_chip_intensity_default_med(config):
+    assert config.channels["good"].chip_intensity == "med"
+
+
+def test_chip_intensity_parsed(tmp_path):
+    path = _with_caps(tmp_path, "    chip_intensity: high\n")
+    assert load_config(path, INDEX_OF).channels["good"].chip_intensity == "high"
+
+
+@pytest.mark.parametrize("value", ["max", "HIGH", "1", "true"])
+def test_chip_intensity_invalid_raise(tmp_path, value):
+    with pytest.raises(ValueError, match="good"):
+        load_config(_with_caps(tmp_path, f"    chip_intensity: {value}\n"), INDEX_OF)
+
+
 @pytest.mark.skipif(not REAL_INDEX.exists(), reason="neuron index not built")
 def test_real_config_loads():
     ids = pd.read_parquet(REAL_INDEX, columns=["root_id"]).root_id
@@ -87,3 +102,5 @@ def test_real_config_loads():
     for cid in ("sugar", "bitter"):
         assert cid in config.channels
     assert "feeding" in config.behaviors
+    if "antenna_touch" in config.channels:
+        assert config.channels["antenna_touch"].chip_intensity == "high"

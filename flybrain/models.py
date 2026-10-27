@@ -25,6 +25,7 @@ class Channel:
     note: str | None = None
     max_trials: int | None = None  # optional per-channel run cap (speed)
     max_sim_ms: float | None = None  # optional per-channel run cap (speed)
+    chip_intensity: str = "med"  # intensity the UI chip sends: low|med|high
 
 
 @dataclass

@@ -9,7 +9,8 @@ from flybrain import api
 class StubService:
     def __init__(self):
         self.config = SimpleNamespace(channels={
-            "sugar": SimpleNamespace(id="sugar", label="Sugar", emoji="x", example="cake", note=None),
+            "sugar": SimpleNamespace(id="sugar", label="Sugar", emoji="x", example="cake", note=None,
+                                     chip_intensity="med"),
         })
         self.talk_calls = []
         self.stim_calls = []
@@ -42,7 +43,8 @@ def client(stub):
 def test_channels_lists_enabled(client):
     r = client.get("/api/channels")
     assert r.status_code == 200
-    assert r.json() == [{"id": "sugar", "label": "Sugar", "emoji": "x", "example": "cake", "note": None}]
+    assert r.json() == [{"id": "sugar", "label": "Sugar", "emoji": "x", "example": "cake", "note": None,
+                         "chip_intensity": "med"}]
 
 
 def test_talk_ok(client, stub):

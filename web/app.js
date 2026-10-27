@@ -19,7 +19,8 @@ const formError = document.getElementById("form-error");
 const chipsBox = document.getElementById("channel-chips");
 const flyTemplate = document.getElementById("fly");
 
-let channels = []; // [{id, label, emoji, example, note}]
+let channels = []; // [{id, label, emoji, example, note, chip_intensity}]
+let busy = false; // one request in flight at a time
 
 // ---------- small DOM helpers ----------
 
@@ -49,11 +50,6 @@ function scrollToEnd() {
   // The composer is sticky at the bottom, so scroll the page to its end: the
   // newest card then sits just above the composer instead of under it.
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reduce ? "auto" : "smooth" });
-}
-
-// Root IDs are 64-bit and lose precision as JS numbers; keep them as strings.
-function parseResponse(text) {
-  return JSON.parse(text.replace(/"root_id"\s*:\s*(\d+)/g, '"root_id":"$1"'));
 }
 
 // ---------- fly illustration ----------
@@ -259,7 +255,9 @@ function renderCard(response, card, viaAI = true) {
 
   if (res.error) {
     card.className = "card card-error";
-    card.append(el("p", "status status-error", "Something went wrong: " + res.error + "."));
+    const reason = String(res.error);
+    card.append(el("p", "status status-error",
+      "Something went wrong: " + reason + (/[.!?…]$/.test(reason) ? "" : ".")));
     card.append(el("p", "hint", "The channel chips below the thread still work: they stimulate the brain directly, without the AI translator."));
     fly.setAttribute("aria-label", "Fly illustration: no result");
     return card;
@@ -301,7 +299,13 @@ function renderCard(response, card, viaAI = true) {
 
 // ---------- network ----------
 
+function setBusy(on) {
+  busy = on;
+  for (const b of document.querySelectorAll(".chip-channel, .chip-example, #send")) b.disabled = on;
+}
+
 async function post(path, body, card, viaAI) {
+  setBusy(true);
   showThinking(card);
   scrollToEnd();
   let res;
@@ -316,16 +320,21 @@ async function post(path, body, card, viaAI) {
     } else if (!r.ok) {
       res = { error: "server error (HTTP " + r.status + ")" };
     } else {
-      res = parseResponse(await r.text());
+      res = await r.json();
     }
   } catch (e) {
     res = { error: "could not reach the server" };
   }
   renderCard(res, card, viaAI);
+  setBusy(false);
   scrollToEnd();
 }
 
 function sendMessage(text) {
+  if (busy) {
+    formError.textContent = "Wait for the current simulation to finish.";
+    return false;
+  }
   const message = String(text).trim();
   if (message.length < 1 || message.length > MAX_LEN) {
     formError.textContent = message.length < 1
@@ -341,8 +350,10 @@ function sendMessage(text) {
 }
 
 function stimulate(ch) {
-  addUserBubble((ch.emoji ? ch.emoji + " " : "") + ch.label + " · med", "stim");
-  post("/api/stimulate", { channels: [{ id: ch.id, intensity: "med" }] }, newCard(), false);
+  if (busy) return;
+  const intensity = ch.chip_intensity || "med";
+  addUserBubble((ch.emoji ? ch.emoji + " " : "") + ch.label + " · " + intensity, "stim");
+  post("/api/stimulate", { channels: [{ id: ch.id, intensity }] }, newCard(), false);
 }
 
 // ---------- wiring ----------

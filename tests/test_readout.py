@@ -64,6 +64,7 @@ def test_top_neurons_sorted_and_capped():
     assert len(r.top_neurons) == 10
     deltas = [abs(t["delta_hz"]) for t in r.top_neurons]
     assert deltas == sorted(deltas, reverse=True)
-    assert r.top_neurons[0]["root_id"] == 111
+    # string, so 64-bit root IDs survive JSON.parse in the browser
+    assert r.top_neurons[0]["root_id"] == "111"
     assert r.top_neurons[0]["cell_type"] == "T11"
-    assert type(r.top_neurons[0]["root_id"]) is int
+    assert type(r.top_neurons[0]["root_id"]) is str

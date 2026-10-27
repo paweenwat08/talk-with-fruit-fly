@@ -10,6 +10,7 @@ log = logging.getLogger(__name__)
 CHANNEL_KEYS = ("label", "emoji", "example", "meaning", "root_ids", "rates_hz", "citation")
 BEHAVIOR_KEYS = ("label", "region", "readout", "threshold_hz", "glow_full_hz", "citation")
 REGIONS = ("proboscis", "antennae", "wings")
+INTENSITIES = ("low", "med", "high")
 
 
 def _require(kind: str, eid: str, entry, keys) -> None:
@@ -40,6 +41,13 @@ def _cap(cid: str, entry: dict, key: str, kind: type):
     return kind(value)
 
 
+def _chip_intensity(cid: str, entry: dict) -> str:
+    value = entry.get("chip_intensity", "med")
+    if value not in INTENSITIES:
+        raise ValueError(f"channel '{cid}' chip_intensity must be one of {INTENSITIES}, got {value!r}")
+    return value
+
+
 def load_config(path: Path, index_of: dict[int, int]) -> Config:
     path = Path(path)
     if not path.exists():
@@ -59,6 +67,7 @@ def load_config(path: Path, index_of: dict[int, int]) -> Config:
             citation=e["citation"], note=e.get("note"),
             max_trials=_cap(cid, e, "max_trials", int),
             max_sim_ms=_cap(cid, e, "max_sim_ms", float),
+            chip_intensity=_chip_intensity(cid, e),
         )
         reason = _problem(ch.root_ids, index_of)
         if reason:

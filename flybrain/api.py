@@ -67,7 +67,7 @@ def create_app(service=None) -> FastAPI:
     @app.get("/api/channels")
     def channels():
         return [{"id": c.id, "label": c.label, "emoji": c.emoji, "example": c.example,
-                 "note": c.note} for c in service.config.channels.values()]
+                 "note": c.note, "chip_intensity": c.chip_intensity} for c in service.config.channels.values()]
 
     @app.post("/api/talk")
     def talk(req: TalkRequest):

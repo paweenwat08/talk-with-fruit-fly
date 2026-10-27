@@ -301,12 +301,10 @@ a { color: var(--accent); }
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 3px 3px 4px; /* room for focus rings */
-  margin-left: -3px;
-  margin-right: -3px;
+  padding: 6px; /* room for the 3px focus ring + 2px offset */
+  margin: -6px -6px 2px;
 }
 .chips-row::-webkit-scrollbar { display: none; }
 .chips-label { font-size: 0.8125rem; color: var(--muted); white-space: nowrap; flex: none; }
@@ -321,7 +319,8 @@ a { color: var(--accent); }
   transition: background-color 150ms ease-out, border-color 150ms ease-out;
 }
 .chip-example { text-align: left; }
-.chip-channel:hover, .chip-example:hover { border-color: var(--accent); background: var(--surface-2); }
+.chip-channel:disabled, .chip-example:disabled, .send:disabled { opacity: .55; cursor: progress; }
+.chip-channel:hover:not(:disabled), .chip-example:hover:not(:disabled) { border-color: var(--accent); background: var(--surface-2); }
 
 .talk-form {
   display: grid;
@@ -357,7 +356,7 @@ a { color: var(--accent); }
   border-radius: 12px;
   cursor: pointer;
 }
-.send:hover { filter: brightness(1.08); }
+.send:hover:not(:disabled) { filter: brightness(1.08); }
 
 .form-hint {
   grid-column: 1 / -1;
