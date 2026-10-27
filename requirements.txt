@@ -4,3 +4,6 @@ pyarrow
 pytest
 pyyaml
 anthropic
+fastapi
+uvicorn
+httpx
