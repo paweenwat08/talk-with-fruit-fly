@@ -64,3 +64,9 @@ class FiringRates:
 class StimulusPlan:
     channels: list  # [(channel_id, intensity)], intensity in low|med|high
     unmapped: str | None  # part of the message no channel covers, if any
+
+
+@dataclass
+class Reading:
+    behaviors: list  # [{"id","label","region","state","glow","readout":[{"name","rate_hz","std_hz","baseline_hz"}]}]
+    top_neurons: list  # [{"root_id","cell_type","rate_hz","delta_hz"}]
