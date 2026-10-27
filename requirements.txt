@@ -2,3 +2,4 @@ pandas
 scipy
 pyarrow
 pytest
+pyyaml

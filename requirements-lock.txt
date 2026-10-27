@@ -12,6 +12,7 @@ pyarrow==26.0.0
 Pygments==2.21.0
 pytest==9.1.1
 python-dateutil==3.0.0
+PyYAML==6.0.3
 requests==2.34.2
 scipy==1.18.1
 six==1.17.0

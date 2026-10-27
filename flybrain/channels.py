@@ -1,0 +1,77 @@
+import logging
+from pathlib import Path
+
+import yaml
+
+from flybrain.models import Behavior, Channel, Config
+
+log = logging.getLogger(__name__)
+
+CHANNEL_KEYS = ("label", "emoji", "example", "meaning", "root_ids", "rates_hz", "citation")
+BEHAVIOR_KEYS = ("label", "region", "readout", "threshold_hz", "glow_full_hz", "citation")
+REGIONS = ("proboscis", "antennae", "wings")
+
+
+def _require(kind: str, eid: str, entry, keys) -> None:
+    if not isinstance(entry, dict):
+        raise ValueError(f"{kind} '{eid}' must be a mapping")
+    missing = [k for k in keys if k not in entry]
+    if missing:
+        raise ValueError(f"{kind} '{eid}' is missing required key(s): {', '.join(missing)}")
+
+
+def _problem(ids: list[int], index_of: dict[int, int]) -> str | None:
+    if not ids:
+        return "no root IDs listed"
+    absent = [i for i in ids if i not in index_of]
+    if absent:
+        return f"{len(absent)} root ID(s) not in neuron index: {', '.join(map(str, absent))}"
+    return None
+
+
+def load_config(path: Path, index_of: dict[int, int]) -> Config:
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(path)
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    channels, behaviors, disabled = {}, {}, {}
+
+    for cid, e in (raw.get("channels") or {}).items():
+        _require("channel", cid, e, CHANNEL_KEYS)
+        rates = e["rates_hz"]
+        if not isinstance(rates, dict) or set(rates) != {"low", "med", "high"}:
+            raise ValueError(f"channel '{cid}' rates_hz must have exactly low/med/high")
+        ch = Channel(
+            id=cid, label=e["label"], emoji=e["emoji"], example=e["example"],
+            meaning=e["meaning"], root_ids=[int(i) for i in e["root_ids"] or []],
+            rates_hz={k: float(v) for k, v in rates.items()},
+            citation=e["citation"], note=e.get("note"),
+        )
+        reason = _problem(ch.root_ids, index_of)
+        if reason:
+            log.warning("channel %s disabled: %s", cid, reason)
+            disabled[cid] = reason
+        else:
+            channels[cid] = ch
+
+    for bid, e in (raw.get("behaviors") or {}).items():
+        _require("behavior", bid, e, BEHAVIOR_KEYS)
+        if e["region"] not in REGIONS:
+            raise ValueError(f"behavior '{bid}' region must be one of {REGIONS}")
+        readout = []
+        for item in e["readout"] or []:
+            _require("behavior readout", bid, item, ("name", "root_ids"))
+            readout.append({"name": item["name"], "root_ids": [int(i) for i in item["root_ids"] or []]})
+        b = Behavior(
+            id=bid, label=e["label"], region=e["region"], readout=readout,
+            threshold_hz=float(e["threshold_hz"]), glow_full_hz=float(e["glow_full_hz"]),
+            citation=e["citation"],
+        )
+        reason = _problem([i for r in readout for i in r["root_ids"]], index_of)
+        if reason:
+            log.warning("behavior %s disabled: %s", bid, reason)
+            disabled[bid] = reason
+        else:
+            behaviors[bid] = b
+
+    return Config(channels=channels, behaviors=behaviors, disabled=disabled)

@@ -1,0 +1,35 @@
+channels:
+  good:
+    label: Good
+    emoji: "+"
+    example: "good input"
+    meaning: "stimulates neurons 1 and 2"
+    root_ids: [1, 2]
+    rates_hz: {low: 50, med: 100, high: 200}
+    citation: "test fixture"
+  missing:
+    label: Missing
+    emoji: "?"
+    example: "missing input"
+    meaning: "one ID is not in the index"
+    root_ids: [1, 999]
+    rates_hz: {low: 50, med: 100, high: 200}
+    citation: "test fixture"
+    note: "has a note"
+  empty:
+    label: Empty
+    emoji: "0"
+    example: "empty input"
+    meaning: "no IDs"
+    root_ids: []
+    rates_hz: {low: 50, med: 100, high: 200}
+    citation: "test fixture"
+behaviors:
+  act:
+    label: Act
+    region: proboscis
+    readout:
+      - {name: N1, root_ids: [1]}
+    threshold_hz: 5
+    glow_full_hz: 50
+    citation: "test fixture"
