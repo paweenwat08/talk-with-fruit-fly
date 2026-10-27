@@ -41,3 +41,18 @@ class Config:
     channels: dict  # id -> Channel
     behaviors: dict  # id -> Behavior
     disabled: dict  # id -> reason
+
+
+@dataclass
+class SimSettings:
+    trials: int = 10
+    sim_ms: float = 1000.0
+    dt_ms: float = 0.1
+    seed: int = 0
+    deadline_s: float = 60.0
+
+
+@dataclass
+class FiringRates:
+    mean_hz: np.ndarray  # length N, mean over trials
+    std_hz: np.ndarray  # length N, population std over trials
