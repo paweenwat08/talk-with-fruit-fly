@@ -16,3 +16,9 @@ data/processed/*
 # OS files
 .DS_Store
 Thumbs.db
+
+# vault
+fruitflyVault
+
+# brainstorming companion
+.superpowers/
