@@ -21,6 +21,8 @@ from flybrain.models import Weights
 POOL_PREFIX = "ORN_"
 RECEPTOR_TYPE = re.compile(r"^(ORN|HRN|TRN)_(.+)$")
 CELL_GROUPS = ("kc", "mbon", "pam", "ppl1")
+VALENCE_RULES = ("aso_table", "dan_identity")
+DAN_IDENTITY_MIN = 5  # P + Q below this -> sign 0 (spec §15.1)
 
 # key -> (kind, check, description)
 _POS = (lambda v: v > 0, "> 0")
@@ -58,6 +60,16 @@ class MemoryConfig:
     params: dict
     natural: dict  # {"reward": channel_id, "punishment": channel_id}
     warnings: list = field(default_factory=list)
+    valence_rule: str = "aso_table"
+    mbon_pq: np.ndarray | None = None  # [n_mbon, 2] direct (PAM, PPL1) synapse counts per MBON row
+
+
+def dan_identity_sign(p: float, q: float) -> int:
+    """Spec §15.1: PAM-dominated -> -1 (avoid), PPL1-dominated -> +1 (approach);
+    P + Q < 5 or P == Q -> 0 (excluded)."""
+    if p + q < DAN_IDENTITY_MIN or p == q:
+        return 0
+    return -1 if p > q else 1
 
 
 def _require(node, key, where, kind=dict):
@@ -190,6 +202,13 @@ def load_memory_config(path: Path, weights: Weights, receptor_types: list | None
         if s != 0 and not cit.strip():
             raise ValueError(f"memory config '{where}.citation' must not be empty")
         signs[t] = s
+    rule = raw.get("valence_rule", "aso_table")
+    if rule not in VALENCE_RULES:
+        raise ValueError(f"memory config 'valence_rule' must be one of {VALENCE_RULES}, got {rule!r}")
+    # direct DAN -> MBON synapse counts (|signed count|), summed over all PAM / all PPL1
+    pam_in = np.asarray(abs(m[pam_rows][:, mbon_rows]).sum(axis=0)).ravel()
+    ppl1_in = np.asarray(abs(m[ppl1_rows][:, mbon_rows]).sum(axis=0)).ravel()
+    mbon_pq = np.stack([pam_in, ppl1_in], axis=1).astype(np.float64)
     mbon_types = sorted({types[j] for j in mbon_rows})
     missing = [t for t in mbon_types if t not in signs]
     if missing:
@@ -197,10 +216,17 @@ def load_memory_config(path: Path, weights: Weights, receptor_types: list | None
     extra = sorted(set(signs) - set(mbon_types))
     if extra:
         warnings.append(f"mbon_sign entries for types not in the index: {', '.join(extra)}")
-    unknown = [t for t in mbon_types if signs.get(t, 0) == 0]
-    if unknown:
-        warnings.append(f"MBON types with unknown valence (sign 0, no drive): {', '.join(unknown)}")
-    mbon_sign = np.array([signs.get(types[j], 0) for j in mbon_rows], dtype=np.int8)
+    if rule == "aso_table":
+        unknown = [t for t in mbon_types if signs.get(t, 0) == 0]
+        if unknown:
+            warnings.append(f"MBON types with unknown valence (sign 0, no drive): {', '.join(unknown)}")
+        mbon_sign = np.array([signs.get(types[j], 0) for j in mbon_rows], dtype=np.int8)
+    else:  # dan_identity: the table above is reference only
+        mbon_sign = np.array([dan_identity_sign(p, q) for p, q in mbon_pq], dtype=np.int8)
+        zero = sorted({types[j] for j, sg in zip(mbon_rows, mbon_sign) if sg == 0})
+        if zero:
+            warnings.append(f"MBON rows with sign 0 under dan_identity (P+Q<{DAN_IDENTITY_MIN} or P==Q), "
+                            f"{int((mbon_sign == 0).sum())} rows, types: {', '.join(zero)}")
 
     # --- params / natural ------------------------------------------------------
     params = _params(_require(raw, "params", ""))
@@ -258,4 +284,6 @@ def load_memory_config(path: Path, weights: Weights, receptor_types: list | None
         params=params,
         natural=natural,
         warnings=warnings,
+        valence_rule=rule,
+        mbon_pq=mbon_pq,
     )

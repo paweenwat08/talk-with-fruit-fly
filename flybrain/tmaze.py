@@ -3,21 +3,16 @@ import numpy as np
 
 
 def drive(trial_hz: np.ndarray, mcfg) -> np.ndarray:
-    """Per trial: mean rate of approach MBONs (sign +1) minus mean rate of avoid MBONs (sign -1).
+    """Per trial: V = sum over MBON rows of sign * rate (spec §15.2).
 
-    Group-normalised (not a signed sum) because approach rows outnumber avoid rows,
-    so a signed sum would bias every odor, and air, toward approach. A group with
-    no rows contributes 0; unknown-sign MBONs never contribute.
+    A plain signed sum, not normalised per group (additivity, Aso et al. 2014b).
+    Any innate offset is common to both arms and cancels in drive_a - drive_b.
+    Sign-0 MBONs contribute nothing.
     """
     trial_hz = np.asarray(trial_hz, dtype=np.float64)
-    sign = np.asarray(mcfg.mbon_sign)
+    sign = np.asarray(mcfg.mbon_sign, dtype=np.float64)
     rows = np.asarray(mcfg.mbon_rows)
-    out = np.zeros(trial_hz.shape[1], dtype=np.float64)
-    for s in (1, -1):
-        group = rows[sign == s]
-        if group.size:
-            out += s * trial_hz[group].mean(axis=0)
-    return out
+    return sign @ trial_hz[rows]
 
 
 def expected_pi(drive_a, drive_b, beta: float) -> float:

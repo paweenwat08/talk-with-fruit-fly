@@ -1,5 +1,6 @@
 """Fly-lab experiment protocols: training trials, then a T-maze test (spec §6-§7)."""
 import dataclasses
+import zlib
 from dataclasses import dataclass
 
 import numpy as np
@@ -92,21 +93,41 @@ def _test_drive(word, weights, mcfg, simulate_fn, settings: SimSettings, seed: i
     return tmaze.drive(simulate_fn(weights, inputs, arm).trial_hz, mcfg)
 
 
+AIR = "<air>"
+
+
+def _derive(seed: int, *parts: str) -> int:
+    """A reproducible 32-bit seed from `seed` and string labels (stable across runs)."""
+    words = [int(seed) & 0xFFFFFFFF] + [zlib.crc32(x.encode("utf-8")) for x in parts]
+    return int(np.random.SeedSequence(words).generate_state(1)[0])
+
+
+def arm_seeds(seed: int, a: str, b: str | None) -> tuple[int, int, int]:
+    """Independent seeds per T-maze arm (spec §15.5): (A arm, B/air arm, choices).
+
+    The A arm depends only on (seed, a), so a CS+ arm can be reused for the air test;
+    the choice seed depends on both words, so different tests draw different choices.
+    """
+    b_name = AIR if b is None else b
+    return _derive(seed, "arm-a", a), _derive(seed, "arm-b", b_name), _derive(seed, "choice", a, b_name)
+
+
 def _preference(weights: Weights, a: str, b: str | None, mcfg, simulate_fn, settings: SimSettings,
                 drive_a=None, after=None) -> tuple[dict, np.ndarray]:
-    """The one T-maze seed scheme: A simulated at settings.seed, B (None = air) at
-    settings.seed + 1, choices drawn with settings.seed. `drive_a` reuses an A arm
-    already run under this scheme; `after(word)` is called after each simulated arm.
+    """The one T-maze seed scheme (arm_seeds on settings.seed): A, B (None = air) and the
+    choices each get an independent seed. `drive_a` reuses an A arm already run under
+    this scheme; `after(word)` is called after each simulated arm.
     Returns (preference dict with "a"/"b", drive_a)."""
+    seed_a, seed_b, seed_choice = arm_seeds(settings.seed, a, b)
     if drive_a is None:
-        drive_a = _test_drive(a, weights, mcfg, simulate_fn, settings, settings.seed)
+        drive_a = _test_drive(a, weights, mcfg, simulate_fn, settings, seed_a)
         if after is not None:
             after(a)
-    drive_b = _test_drive(b, weights, mcfg, simulate_fn, settings, settings.seed + 1)
+    drive_b = _test_drive(b, weights, mcfg, simulate_fn, settings, seed_b)
     if after is not None:
         after(b)
     beta = mcfg.params["beta"]
-    pref = tmaze.preference(drive_a, drive_b, beta, settings.seed)
+    pref = tmaze.preference(drive_a, drive_b, beta, seed_choice)
     return {**pref, "expected_pi": tmaze.expected_pi(drive_a, drive_b, beta), "a": a, "b": b}, drive_a
 
 
@@ -135,7 +156,8 @@ def run_protocol(req: ProtocolRequest, base: Weights, mcfg, memories: dict, simu
     """Run training trials then the T-maze test. Never mutates `memories`.
 
     Training-trial seeds are settings.seed + trial index; the test uses _preference's
-    scheme on settings.seed, so a protocol is reproducible and its PIs match test_preference.
+    scheme (arm_seeds on settings.seed), so a protocol is reproducible and its PIs match
+    test_preference.
     Raises whatever simulate_fn raises; nothing is returned (or persisted) then.
     """
     req.validate()
@@ -193,7 +215,7 @@ def run_protocol(req: ProtocolRequest, base: Weights, mcfg, memories: dict, simu
         factors = extinguish(factors, rates.mean_hz, mcfg)
 
     # --- T-maze test: same core and seed scheme as test_preference ---------------
-    # CS+ arm at settings.seed, CS- and air arms at settings.seed + 1, choices at settings.seed.
+    # Independent seeds per arm and for the choices (arm_seeds); the CS+ arm is reused for air.
     test_weights = weights_now() if n > 0 else effective_weights(base, list(memories.values()), mcfg)
     after = lambda word: record("test", word)  # noqa: E731
     main, drive_cs = _preference(test_weights, cs, req.cs_minus, mcfg, simulate_fn, settings, after=after)

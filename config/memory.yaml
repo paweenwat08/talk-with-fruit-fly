@@ -109,6 +109,21 @@ mbon_numbering:
   MBON35: "atypical MBON γ2 (Li et al. 2020)"
 
 # ---------------------------------------------------------------------------
+# MBON valence rule (spec §15.1, pre-registered 2026-10-30, commit 6436e88).
+# dan_identity: each MBON's sign comes from its direct DAN->MBON synapses in the
+# connectome: P = synapses from all PAM, Q = synapses from all PPL1 (cell_types above).
+# P > Q -> -1 (avoid; PAM = reward dopamine depresses avoidance outputs),
+# Q > P -> +1 (approach), P + Q < 5 or P == Q -> 0 (excluded).
+# "Opposite valence" organisation: Aso et al. 2014b eLife 3:e04580; Aso & Rubin 2016
+# eLife 5:e16135; Bennett et al. 2021 Nat Commun 12:2569. Known exceptions (γ3/γ3β′1,
+# α1) carry the rule's sign anyway, as pre-registered.
+# The `mbon_sign` table below is the earlier Aso 2014b per-type table; it is kept for
+# reference and documentation only and is NOT used for the drive under dan_identity.
+# ---------------------------------------------------------------------------
+valence_rule: dan_identity
+
+# ---------------------------------------------------------------------------
+# (Reference only under valence_rule: dan_identity.)
 # MBON valence: +1 approach, -1 avoid, 0 unknown (contributes no drive).
 # Source: Aso et al. 2014b eLife 3:e04580, "Mushroom body output neurons encode
 # valence and guide memory-based action selection in Drosophila".
@@ -172,6 +187,17 @@ mbon_sign:
 #     appetitive training lowers CS+ drive (MBON09, approach, sits in a PAM compartment and
 #     carries most of the odor-evoked approach drive). Aversive expected PI vs CS- is
 #     -0.04..+0.02 for every eta and beta. Gate BLOCKED; eta and epsilon left at 0.5 / 0.2.
+#
+# Calibration 2026-10-30 (Task 5c, spec §15), valence_rule dan_identity, signed-sum drive,
+# independent per-arm seeds. ONLY beta was calibrated, and ONLY on naive (untrained) flies;
+# no training was run before beta was written and committed. eta 0.5, epsilon 0.2,
+# odor_rate_hz 300, mbon_background_hz 12, test_trials 100 are fixed by §15.4.
+# Naive drive difference dV = V_A - V_B (100 flies each, seed 0, gate's arm seeds):
+#   apple/pear +10.3, cat/dog -24.9, sun/moon +245.5, red/blue -60.6, bread/salt +33.7 Hz (means);
+#   pooled over the 500 flies sigma0 = 119.0 Hz (sd, ddof=1), 1/sigma0 = 0.0084.
+#   At 1/sigma0 naive sun/moon gives expected PI +0.76 and red/blue -0.24 (fails < 0.15), so
+#   beta = largest value <= 1/sigma0 (3 significant figures, rounded down) with all 5 naive
+#   |expected PI| < 0.15: beta 0.00123 (worst: sun/moon +0.1497).
 params:
   odor_rate_hz: 300
   kc_threshold_hz: 2
@@ -182,7 +208,7 @@ params:
   eta: 0.5
   epsilon: 0.2
   floor: 0.05
-  beta: 0.03
+  beta: 0.00123  # 2026-10-30 Task 5c, naive-only calibration (see comment above)
   test_trials: 100
   trial_ms: 1000
   mbon_background_hz: 12

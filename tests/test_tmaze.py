@@ -22,14 +22,15 @@ def test_sign_follows_table():
     assert preference(lo, hi, beta=5.0, seed=0)["pi"] == -1.0
 
 
-def test_drive_group_normalised():
+def test_drive_signed_sum():
+    """Spec §15.2: V = sum_m s_m * r_m, not normalised per group."""
     _, mc = toy()
     mc.mbon_rows = np.array([1, 2, 3])
     mc.mbon_sign = np.array([1, 1, -1], dtype=np.int8)
-    trial_hz = np.array([[0], [10], [30], [5]], dtype=np.float32)
-    assert np.allclose(drive(trial_hz, mc), [20 - 5])
-    mc.mbon_sign = np.array([1, 1, 0], dtype=np.int8)  # no avoid rows -> contributes 0
-    assert np.allclose(drive(trial_hz, mc), [20])
+    trial_hz = np.array([[0, 1], [10, 2], [30, 4], [5, 8]], dtype=np.float32)
+    assert np.allclose(drive(trial_hz, mc), [10 + 30 - 5, 2 + 4 - 8])
+    mc.mbon_sign = np.array([1, 0, -1], dtype=np.int8)  # sign 0 contributes nothing
+    assert np.allclose(drive(trial_hz, mc), [10 - 5, 2 - 8])
 
 
 def test_seeded_deterministic():

@@ -7,7 +7,7 @@ from scipy.sparse import csr_matrix
 from flybrain.memory import WordMemory, effective_weights
 from flybrain.memory_config import MemoryConfig
 from flybrain.models import Channel, Config, FiringRates, SimSettings, Weights
-from flybrain.protocol import ProtocolRequest, SameWordError, _interpretation, run_protocol
+from flybrain.protocol import ProtocolRequest, SameWordError, _interpretation, arm_seeds, run_protocol
 from flybrain.protocol import test_preference as tpref
 
 # rows: 0-3 uniglomerular PN (glomeruli g0..g3), 4-5 KC, 6 MBON (+1, PAM), 7 MBON (-1, PPL1),
@@ -107,7 +107,10 @@ def test_appetitive_order():
     assert stub.calls[-1][0] == MBONS  # air: MBON background only
     train_seeds = [s.seed for _, _, s in stub.calls[:12]]
     assert train_seeds == [3 + i for i in range(12)]
-    assert [s.seed for _, _, s in stub.calls[12:]] == [3, 4, 4]  # CS+ at seed, CS-/air at seed+1
+    # independent seeds per arm (spec §15.5): CS+, CS-, air
+    sa, sb, _ = arm_seeds(3, "treat", "plain")
+    _, s_air, _ = arm_seeds(3, "treat", None)
+    assert [s.seed for _, _, s in stub.calls[12:]] == [sa, sb, s_air]
     res = out["result"]
     for key in ("pi", "se", "n_a", "n_b", "a", "b", "choices", "interpretation", "pi_vs_air",
                 "expected_pi", "expected_pi_vs_air"):
@@ -270,6 +273,25 @@ def test_pis_match_test_preference(preset):
     assert (res["pi"], res["choices"]) == (vs_minus["pi"], vs_minus["choices"])
     assert res["expected_pi_vs_air"] == vs_air["expected_pi"]
     assert res["expected_pi"] == vs_minus["expected_pi"]
+
+
+def test_arm_seeds_independent():
+    sa, sb, sc = arm_seeds(0, "treat", "apple")
+    assert len({sa, sb, sc}) == 3
+    assert arm_seeds(0, "treat", "apple") == (sa, sb, sc)  # deterministic
+    assert arm_seeds(0, "treat", None)[0] == sa  # the A arm depends only on (seed, A)
+    assert arm_seeds(0, "apple", "pear")[2] != sc  # choice draws differ between tests
+    assert arm_seeds(1, "treat", "apple") != (sa, sb, sc)
+    assert all(isinstance(x, int) and 0 <= x < 2**32 for x in (sa, sb, sc))
+
+
+def test_sampled_pi_unbiased_across_pairs():
+    """Equal drives: choices with per-test seeds average to ~0 over many word pairs
+    (with one shared choice seed every pair would repeat the same draws)."""
+    from flybrain import tmaze
+    d = np.zeros(100)
+    pis = [tmaze.preference(d, d, 1.0, arm_seeds(0, f"w{i}", f"v{i}")[2])["pi"] for i in range(200)]
+    assert abs(np.mean(pis)) < 0.02 and len(set(pis)) > 5
 
 
 def test_interpretation_uses_se():

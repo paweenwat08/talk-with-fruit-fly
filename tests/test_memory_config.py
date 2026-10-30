@@ -219,3 +219,66 @@ def test_real_config_loads():
     for j in m.mbon_rows:
         root = str(int(w.root_ids[j]))
         assert int(j) in m.mbon_dans or any(root in s for s in m.warnings)
+
+
+# --- valence_rule: dan_identity (spec §15.1) ----------------------------------------
+def dan_weights(pq):
+    """Toy circuit: 1 KC, PAM01, PPL101, PPL102, and one MBON per (P, Q) in `pq`,
+    where P = PAM01 synapses and Q = PPL1 synapses (split across PPL101/PPL102)."""
+    types = ["ORN_A", "A_adPN", "KCab", "PAM01", "PPL101", "PPL102", "ORN_V"]
+    first = len(types)
+    types += [f"MBON{i + 1:02d}" for i in range(len(pq))]
+    edges = [(0, 1, 5.0), (1, 2, 5.0)]
+    for k, (p, q) in enumerate(pq):
+        mb = first + k
+        edges.append((2, mb, 3.0))
+        if p:
+            edges.append((3, mb, float(p)))
+        if q:  # split Q over two PPL1 neurons so the per-MBON sum is tested
+            edges.append((4, mb, float(q - q // 2)))
+            if q // 2:
+                edges.append((5, mb, float(q // 2)))
+    pre, post, w = zip(*edges)
+    n = len(types)
+    m = csr_matrix((np.array(w, np.float32), (pre, post)), shape=(n, n))
+    m.sort_indices()
+    ids = np.arange(2000, 2000 + n, dtype=np.int64)
+    return Weights(m, ids, types, {int(r): i for i, r in enumerate(ids)})
+
+
+def dan_config():
+    cfg = toy_config()
+    cfg["valence_rule"] = "dan_identity"
+    cfg["mbon_sign"] = {"MBON01": {"sign": 1, "citation": "reference only; ignored by dan_identity"}}
+    return cfg
+
+
+def test_dan_identity_signs(tmp_path):
+    #       PAM>PPL1  PPL1>PAM  tie      P+Q<5   P only  Q only  P+Q==5 tie-free
+    pq = [(10, 3), (2, 9), (6, 6), (2, 2), (5, 0), (0, 7), (3, 2)]
+    m = load_memory_config(write(tmp_path, dan_config()), dan_weights(pq))
+    np.testing.assert_array_equal(m.mbon_sign, [-1, 1, 0, 0, -1, 1, -1])
+    np.testing.assert_array_equal(m.mbon_pq, pq)
+    assert m.valence_rule == "dan_identity"
+
+
+def test_dan_identity_ignores_table(tmp_path):
+    # the Aso table says MBON01 +1; the connectome says PAM-dominated -> -1
+    m = load_memory_config(write(tmp_path, dan_config()), dan_weights([(8, 1)]))
+    np.testing.assert_array_equal(m.mbon_sign, [-1])
+
+
+def test_dan_identity_below_five_is_zero(tmp_path):
+    m = load_memory_config(write(tmp_path, dan_config()), dan_weights([(4, 0), (0, 4), (3, 1)]))
+    np.testing.assert_array_equal(m.mbon_sign, [0, 0, 0])
+    assert any("sign 0" in w for w in m.warnings)
+
+
+def test_valence_rule_default_and_invalid(tmp_path):
+    m = load_memory_config(write(tmp_path, toy_config()), toy_weights())
+    assert m.valence_rule == "aso_table"
+    np.testing.assert_array_equal(m.mbon_pq, [[6, 4], [4, 6]])  # recorded for both rules
+    cfg = toy_config()
+    cfg["valence_rule"] = "vibes"
+    with pytest.raises(ValueError, match="valence_rule"):
+        load_memory_config(write(tmp_path, cfg), toy_weights())
