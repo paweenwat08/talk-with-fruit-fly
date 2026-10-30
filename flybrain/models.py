@@ -47,6 +47,7 @@ class Config:
     channels: dict  # id -> Channel
     behaviors: dict  # id -> Behavior
     disabled: dict  # id -> reason
+    keyword_guards: dict = field(default_factory=dict)  # {"th": [str]}: words that contain a keyword but mean nothing
 
 
 @dataclass

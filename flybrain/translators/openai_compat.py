@@ -35,5 +35,5 @@ def translate(text: str, config: Config, env=None, transport=None) -> StimulusPl
     with httpx.Client(transport=transport, timeout=TIMEOUT_S) as client:
         def fetch():
             data = _llm.post(client, f"{base.rstrip('/')}/chat/completions", body, "OpenAI-compatible API", headers)
-            return _llm.dig(data, "choices", 0, "message", "content")
+            return _llm.extract_json(_llm.dig(data, "choices", 0, "message", "content"))
         return _llm.run(fetch, config, f"{m} (OpenAI-compatible API)")

@@ -188,3 +188,32 @@ def test_source_is_claude(config):
     c = FakeClient({"channels": [{"id": "sugar", "intensity": "high"}], "unmapped": None})
     assert translate("sugar", config, client=c).source == "Claude"
     assert translate("hi", config, client=FakeClient("bad", "bad")).source == "Claude"
+
+
+
+class RaisingClient:
+    def __init__(self, exc):
+        self.exc = exc
+        self.messages = self
+
+    def create(self, **kw):
+        raise self.exc
+
+
+def _anthropic_errors():
+    import anthropic
+    import httpx
+    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    return [
+        (anthropic.APIStatusError("long body " * 50, response=httpx.Response(429, request=req), body=None),
+         "Claude HTTP 429"),
+        (anthropic.APITimeoutError(request=req), "Claude timed out"),
+        (anthropic.APIConnectionError(request=req), "Claude not reachable"),
+    ]
+
+
+@pytest.mark.parametrize("exc,reason", _anthropic_errors())
+def test_claude_errors_have_short_reasons(config, exc, reason):
+    with pytest.raises(TranslatorUnavailable) as info:
+        translate("hi", config, client=RaisingClient(exc))
+    assert str(info.value) == reason

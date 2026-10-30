@@ -111,7 +111,8 @@ function newCard() {
   return card;
 }
 
-function showThinking(card) {
+// text: "translating…" for typed messages (translation + simulation), "simulating…" for chips.
+function showThinking(card, text) {
   card.replaceChildren();
   card.className = "card card-thinking";
   card.setAttribute("aria-busy", "true");
@@ -119,7 +120,7 @@ function showThinking(card) {
   fly.setAttribute("aria-label", "Fly illustration: waiting for the simulation");
   card.append(fly);
   const status = el("p", "status");
-  status.append(el("span", "dots", ""), document.createTextNode("simulating 138,584 neurons…"));
+  status.append(el("span", "dots", ""), document.createTextNode(text));
   card.append(status);
 }
 
@@ -262,9 +263,9 @@ function memoryLines(memories) {
   return box;
 }
 
-// response: the JSON from /api/talk or /api/stimulate. viaAI: came from /api/talk.
-function renderCard(response, card, viaAI = true) {
-  card = renderBody(response, card, viaAI);
+// response: the JSON from /api/talk or /api/stimulate.
+function renderCard(response, card) {
+  card = renderBody(response, card);
   const memories = (response && response.memories) || [];
   if (memories.length) {
     const lines = memoryLines(memories);
@@ -275,7 +276,7 @@ function renderCard(response, card, viaAI = true) {
   return card;
 }
 
-function renderBody(response, card, viaAI) {
+function renderBody(response, card) {
   if (!card) card = newCard();
   const res = response || {};
   card.replaceChildren();
@@ -337,10 +338,11 @@ function setBusy(on) {
   for (const b of document.querySelectorAll(".chip-channel, .chip-example, #send")) b.disabled = on;
 }
 
-async function post(path, body, card, viaAI) {
+// typed: a message for the translator (/api/talk), not a chip.
+async function post(path, body, card, typed) {
   setBusy(true);
   try {
-    showThinking(card);
+    showThinking(card, typed ? "translating…" : "simulating 138,584 neurons…");
     scrollToEnd();
     let res;
     try {
@@ -359,7 +361,7 @@ async function post(path, body, card, viaAI) {
     } catch (e) {
       res = { error: "could not reach the server" };
     }
-    renderCard(res, card, viaAI);
+    renderCard(res, card);
     scrollToEnd();
   } finally {
     setBusy(false);

@@ -217,8 +217,6 @@ a { color: var(--accent); }
 .translation-label {
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .06em;
   color: var(--muted);
 }
 .chip-list { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }

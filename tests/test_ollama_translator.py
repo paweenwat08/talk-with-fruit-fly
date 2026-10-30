@@ -44,7 +44,7 @@ def test_valid_reply(config):
     plan = ollama.translate("sugar!", config, env=ENV, transport=f.transport)
     assert plan.channels == [("sugar", "high")] and plan.unmapped is None
     assert plan.source == "qwen3:8b (local, Ollama)"
-    assert str(f.requests[0].url) == "http://localhost:11434/api/chat"
+    assert str(f.requests[0].url) == "http://127.0.0.1:11434/api/chat"
 
 
 def test_request_body(config):
@@ -97,6 +97,13 @@ def test_connection_error_unavailable(config):
 
 
 def test_http_error_unavailable(config):
-    f = Fake("{}", status=404)
-    with pytest.raises(TranslatorUnavailable, match="404"):
+    f = Fake("{}", status=500)
+    with pytest.raises(TranslatorUnavailable, match="500"):
         ollama.translate("x", config, env=ENV, transport=f.transport)
+
+
+
+def test_model_not_found_reason(config):
+    with pytest.raises(TranslatorUnavailable) as info:
+        ollama.translate("x", config, env={"OLLAMA_MODEL": "tiny"}, transport=Fake("{}", status=404).transport)
+    assert str(info.value) == "Ollama model tiny not found (ollama pull tiny)"

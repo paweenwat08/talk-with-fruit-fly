@@ -38,6 +38,15 @@ def ids(plan):
     ("Sweet CAKE", ["sugar"]),
     ("อยากกินน้ำ", ["water"]),
     ("พยายามกินยา", ["bitter"]),
+    ("hand me the sugar", ["sugar"]),
+    ("เงาะ", ["sugar"]),
+    ("a ripe banana and some strawberries", ["sugar"]),
+    ("watch out, here comes the fly swatter", ["looming"]),
+    ("ระวังไม้ตีแมลงวัน", ["looming"]),
+    ("กินยาขม", ["bitter"]),
+    ("not bitter, sweet", ["sugar"]),
+    ("no coffee. just juice", ["sugar"]),
+    ("ลมแรง", ["antenna_touch"]),
     ("I don't like candy but here is water", ["water"]),
 ])
 def test_channels(config, text, expected):
@@ -45,7 +54,9 @@ def test_channels(config, text, expected):
 
 
 @pytest.mark.parametrize("text", ["no sugar please", "ไม่มีน้ำตาล", "how do you feel?",
-                                  "ไม่ใช่น้ำ", "without any honey", "sugarless thoughts"])
+                                  "ไม่ใช่น้ำ", "without any honey", "sugarless thoughts",
+                                  "you're a fruit fly", "is it coming?", "ยากมาก", "มือถือ", "น้ำใจ",
+                                  "น้ำหนักเท่าไร", "น้ำเสียงดี", "น้ำตาไหล", "ลูกกลม", "not bitter"])
 def test_unmapped(config, text):
     plan = keyword.translate(text, config)
     assert plan.channels == []
@@ -56,6 +67,7 @@ def test_unmapped(config, text):
     ("a little honey", "sugar", "low"),
     ("LOTS of candy!!", "sugar", "high"),
     ("honey", "sugar", "med"),
+    ("some honey", "sugar", "med"),
     ("น้ำนิดหน่อย", "water", "low"),
     ("น้ำตาลเยอะ", "sugar", "high"),
     ("a very big shadow", "looming", "high"),
@@ -70,8 +82,8 @@ def test_cue_applies_to_whole_message(config):
 
 
 def test_source_label(config):
-    assert keyword.translate("sugar", config).source == "keyword translation"
-    assert keyword.translate("hello", config).source == "keyword translation"
+    assert keyword.translate("sugar", config).source == "keywords"
+    assert keyword.translate("hello", config).source == "keywords"
 
 
 def test_disabled_channel_never_returned(config):
@@ -83,3 +95,14 @@ def test_disabled_channel_never_returned(config):
 def test_nfc_normalised(config):
     import unicodedata
     assert ids(keyword.translate(unicodedata.normalize("NFD", "น้ำตาล"), config)) == ["sugar"]
+
+
+def test_some_sugar_water_is_medium(config):
+    assert keyword.translate("here's some sugar water", config).channels == [("sugar", "med"), ("water", "med")]
+
+
+def test_thai_guards_come_from_config(config):
+    assert "น้ำใจ" in config.keyword_guards["th"]
+    from dataclasses import replace
+    cfg = replace(config, keyword_guards={})
+    assert ids(keyword.translate("น้ำใจ", cfg)) == ["water"]

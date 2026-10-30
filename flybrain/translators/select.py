@@ -15,6 +15,7 @@ from flybrain.translator import TranslatorUnavailable
 from . import keyword, ollama, openai_compat
 
 BACKENDS = ("claude", "ollama", "openai", "keyword")
+MAX_REASON = 80
 log = logging.getLogger(__name__)
 
 
@@ -63,7 +64,13 @@ def make_translator(env=None, transport=None):
             return backend(text, config)
         except TranslatorUnavailable as e:
             log.warning("translator %s unavailable, using keywords: %s", name, e)
-            return dataclasses.replace(keyword.translate(text, config),
-                                       source=f"{keyword.SOURCE} (fallback: {e})")
+            reason = str(e) or "unavailable"
+        except Exception:
+            log.exception("translator %s failed, using keywords", name)
+            reason = "translator error"
+        if len(reason) > MAX_REASON:
+            reason = reason[:MAX_REASON - 1] + "…"
+        return dataclasses.replace(keyword.translate(text, config),
+                                   source=f"{keyword.SOURCE} (fallback: {reason})")
     translate.backend = name
     return translate

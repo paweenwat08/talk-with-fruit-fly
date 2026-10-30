@@ -56,14 +56,18 @@ def _min_intensity(cid: str, entry: dict) -> str | None:
     return value
 
 
-def _keywords(cid: str, entry: dict) -> dict:
-    value = entry.get("keywords") or {}
+def _word_lists(what: str, value) -> dict:
+    value = value or {}
     ok = isinstance(value, dict) and all(
         lang in KEYWORD_LANGS and isinstance(words, list) and all(isinstance(w, str) for w in words)
         for lang, words in value.items())
     if not ok:
-        raise ValueError(f"channel '{cid}' keywords must map {KEYWORD_LANGS} to lists of strings, got {value!r}")
+        raise ValueError(f"{what} must map {KEYWORD_LANGS} to lists of strings, got {value!r}")
     return {lang: list(words) for lang, words in value.items()}
+
+
+def _keywords(cid: str, entry: dict) -> dict:
+    return _word_lists(f"channel '{cid}' keywords", entry.get("keywords"))
 
 
 def _suppressible(bid: str, entry: dict) -> bool:
@@ -127,4 +131,5 @@ def load_config(path: Path, index_of: dict[int, int]) -> Config:
         else:
             behaviors[bid] = b
 
-    return Config(channels=channels, behaviors=behaviors, disabled=disabled)
+    return Config(channels=channels, behaviors=behaviors, disabled=disabled,
+                  keyword_guards=_word_lists("keyword_guards", raw.get("keyword_guards")))

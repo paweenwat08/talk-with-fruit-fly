@@ -1,5 +1,6 @@
 """Claude stimulus translator: free text -> StimulusPlan. Never sees simulation results."""
 import dataclasses
+import logging
 import os
 
 import anthropic
@@ -10,6 +11,7 @@ INTENSITIES = {"low": 0, "med": 1, "high": 2}
 NO_CHANNEL = "no sensory channel for this"
 TOOL_NAME = "report_stimuli"
 SOURCE = "Claude"
+log = logging.getLogger(__name__)
 
 
 class TranslatorUnavailable(Exception):
@@ -96,6 +98,18 @@ def _call(client, text: str, config: Config):
     return None
 
 
+def _reason(e: Exception) -> str:
+    """A short, user-facing reason; the full error goes to the log only."""
+    log.warning("Claude translator error: %s", e)
+    if isinstance(e, anthropic.APIStatusError):
+        return f"Claude HTTP {e.status_code}"
+    if isinstance(e, anthropic.APITimeoutError):
+        return "Claude timed out"
+    if isinstance(e, anthropic.APIConnectionError):
+        return "Claude not reachable"
+    return "Claude error"
+
+
 def translate(text: str, config: Config, client=None) -> StimulusPlan:
     if client is None:
         if not os.environ.get("ANTHROPIC_API_KEY"):
@@ -105,7 +119,7 @@ def translate(text: str, config: Config, client=None) -> StimulusPlan:
         try:
             raw = _call(client, text, config)
         except anthropic.AnthropicError as e:
-            raise TranslatorUnavailable(str(e)) from e
+            raise TranslatorUnavailable(_reason(e)) from e
         if _valid(raw):
             return dataclasses.replace(normalize(raw, config), source=SOURCE)
     return StimulusPlan(channels=[], unmapped=NO_CHANNEL, source=SOURCE)

@@ -175,3 +175,17 @@ def test_real_config_has_keywords():
     raw = yaml.safe_load(REAL_CONFIG.read_text(encoding="utf-8"))
     for cid, e in raw["channels"].items():
         assert e["keywords"]["en"] and e["keywords"]["th"], cid
+
+
+def test_keyword_guards_default_empty(config):
+    assert config.keyword_guards == {}
+
+
+def test_keyword_guards_parsed_and_validated(tmp_path):
+    text = FIXTURE.read_text() + "keyword_guards: {th: [น้ำใจ]}\n"
+    path = tmp_path / "g.yaml"
+    path.write_text(text, encoding="utf-8")
+    assert load_config(path, INDEX_OF).keyword_guards == {"th": ["น้ำใจ"]}
+    path.write_text(FIXTURE.read_text() + "keyword_guards: {th: น้ำใจ}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="keyword_guards"):
+        load_config(path, INDEX_OF)

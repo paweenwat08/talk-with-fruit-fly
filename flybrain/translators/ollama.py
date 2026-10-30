@@ -1,5 +1,7 @@
 """Local LLM via Ollama (https://ollama.com): POST /api/chat with the channel schema as `format`."""
 import os
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout
 
 import httpx
 
@@ -7,7 +9,8 @@ from flybrain.models import Config, StimulusPlan
 
 from . import _llm
 
-DEFAULT_HOST = "http://localhost:11434"
+# 127.0.0.1, not localhost: on Windows "localhost" tries IPv6 first and costs ~2 s per connection.
+DEFAULT_HOST = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "qwen3:8b"
 TIMEOUT_S = 60.0
 
@@ -22,8 +25,18 @@ def model(env) -> str:
 
 
 def available(env=None, transport=None, timeout: float = 2.0) -> bool:
-    """True if Ollama answers GET /api/tags within `timeout` and lists the model."""
+    """True if Ollama answers GET /api/tags within `timeout` seconds overall and lists the model."""
     env = os.environ if env is None else env
+    pool = ThreadPoolExecutor(1)
+    try:
+        return pool.submit(_listed, env, transport, timeout).result(timeout=timeout)
+    except FuturesTimeout:
+        return False
+    finally:
+        pool.shutdown(wait=False)
+
+
+def _listed(env, transport, timeout: float) -> bool:
     try:
         with httpx.Client(transport=transport, timeout=timeout) as client:
             resp = client.get(f"{host(env)}/api/tags")
@@ -51,5 +64,7 @@ def translate(text: str, config: Config, env=None, transport=None) -> StimulusPl
     }
     with httpx.Client(transport=transport, timeout=TIMEOUT_S) as client:
         def fetch():
-            return _llm.dig(_llm.post(client, f"{host(env)}/api/chat", body, "Ollama"), "message", "content")
+            data = _llm.post(client, f"{host(env)}/api/chat", body, "Ollama",
+                             not_found=f"Ollama model {m} not found (ollama pull {m})")
+            return _llm.dig(data, "message", "content")
         return _llm.run(fetch, config, f"{m} (local, Ollama)")

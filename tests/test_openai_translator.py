@@ -77,3 +77,16 @@ def test_connection_error_unavailable(config):
         raise httpx.ConnectTimeout("slow", request=request)
     with pytest.raises(TranslatorUnavailable):
         openai_compat.translate("x", config, env=ENV, transport=httpx.MockTransport(refuse))
+
+
+
+@pytest.mark.parametrize("wrap", [
+    "<think>sugar? maybe {not this}</think>\n{payload}",
+    "```json\n{payload}\n```",
+    "Sure! Here it is: {payload} Hope that helps.",
+])
+def test_reasoning_and_fences_stripped(config, wrap):
+    payload = json.dumps({"channels": [{"id": "water", "intensity": "high"}], "unmapped": None})
+    f = Fake(wrap.replace("{payload}", payload))
+    plan = openai_compat.translate("x", config, env=ENV, transport=f.transport)
+    assert plan.channels == [("water", "high")] and len(f.requests) == 1

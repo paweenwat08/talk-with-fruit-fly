@@ -14,7 +14,7 @@ from flybrain.translators import ollama
 
 pytestmark = pytest.mark.live
 REAL_CONFIG = Path(__file__).resolve().parents[1] / "config" / "channels.yaml"
-HOST, MODEL = "http://localhost:11434", "qwen3:8b"
+HOST, MODEL = "http://127.0.0.1:11434", "qwen3:8b"
 
 
 def _ollama_ready() -> bool:

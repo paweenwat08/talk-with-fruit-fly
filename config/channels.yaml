@@ -14,8 +14,9 @@ channels:
     emoji: "🍬"
     example: "Here's a drop of sugar water"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [sugar, sweet, candy, candies, honey, fruit, juice, syrup, dessert, cake, sugary]
-      th: [น้ำตาล, หวาน, ขนม, น้ำผึ้ง, ผลไม้]
+      en: [sugar, sweet, candy, candies, honey, juice, syrup, dessert, cake, sugary, banana, apple, mango,
+           grape, peach, strawberry, berries, ripe fruit]
+      th: [น้ำตาล, หวาน, ขนม, น้ำผึ้ง, ผลไม้, เงาะ]
     meaning: "Sweet taste on the proboscis: labellar sugar-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940624963786, 720575940630233916, 720575940637568838, 720575940638202345,
@@ -49,7 +50,7 @@ channels:
     example: "This tastes bitter and nasty"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
       en: [bitter, coffee, yuck, gross, medicine, quinine]
-      th: [ขม, ยา, กาแฟ]
+      th: [ขม, กินยา, ทานยา, ยาเม็ด, ยาน้ำ, ยาขม, กาแฟ]
     meaning: "Bitter taste on the proboscis: labellar bitter-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940621778381, 720575940602353632, 720575940617094208, 720575940619197093,
@@ -118,8 +119,9 @@ channels:
     emoji: "🌑"
     example: "A big shadow is coming at you!"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [shadow, swat, hand, coming, danger, predator, bird, run]
-      th: [เงา, ตบ, มือ, อันตราย, นก]
+      en: [shadow, swat, swatter, fly swatter, danger, predator, bird, coming at you, here comes, incoming,
+           approaching, watch out, look out, attack, run away]
+      th: [เงา, ตบ, อันตราย, นก, ไม้ตีแมลงวัน, ระวัง]
     meaning: "A dark object rapidly approaching: LPLC2 and LC4 looming-sensitive visual projection neurons (both sides)"
     root_ids: [
       720575940603989420, 720575940605825666, 720575940606126438, 720575940606217138,
@@ -207,6 +209,11 @@ channels:
     max_sim_ms: 500
     citation: "data/raw/consolidated_cell_types.csv.gz rows with primary_type == 'LPLC2' or primary_type == 'LC4' (FlyWire v783 cell types; known Giant Fiber inputs), LPLC2 IDs first then LC4, each sorted ascending."
     note: "shortcut: stimulates visual projection neurons directly, not the eye"
+
+# Thai words that contain a keyword but mean something else (น้ำใจ "kindness" holds น้ำ "water",
+# กลม "round" holds ลม "wind"). The keyword translator consumes them first and maps them to nothing.
+keyword_guards:
+  th: [น้ำใจ, น้ำหนัก, น้ำเสียง, น้ำตา, กลม]
 
 behaviors:
   feeding:

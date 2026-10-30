@@ -245,8 +245,8 @@ def test_talk_reports_translation_source():
 
 
 def test_unmapped_reports_source():
-    out = _svc(Sim(), lambda t, c: StimulusPlan([], "nope", source="keyword translation")).talk("hi")
-    assert out["translation"]["source"] == "keyword translation"
+    out = _svc(Sim(), lambda t, c: StimulusPlan([], "nope", source="keywords")).talk("hi")
+    assert out["translation"]["source"] == "keywords"
 
 
 def test_stimulate_and_unavailable_have_no_source():

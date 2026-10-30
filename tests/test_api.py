@@ -20,7 +20,7 @@ class StubService:
         if self.boom:
             raise RuntimeError("secret stack")
         self.talk_calls.append(message)
-        return {"translation": {"channels": [], "unmapped": None, "source": "keyword translation"},
+        return {"translation": {"channels": [], "unmapped": None, "source": "keywords"},
                 "reading": None,
                 "sim_info": None, "citations": [], "notes": [], "error": None}
 
@@ -57,7 +57,7 @@ def test_talk_ok(client, stub):
 
 def test_talk_returns_translation_source(client):
     r = client.post("/api/talk", json={"message": "sugar"})
-    assert r.json()["translation"]["source"] == "keyword translation"
+    assert r.json()["translation"]["source"] == "keywords"
 
 
 def test_internal_error_source_none(stub):
