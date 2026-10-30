@@ -52,3 +52,25 @@ The gate's results on the final model:
 ## Evidence
 
 The full tables are in the SDD workspace reports (`task-5-report.md`, `task-5b-report.md`, git-ignored). The calibration sweep script is `scripts/calibrate_memory.py`.
+
+## Addendum: pre-registered second attempt (spec §15)
+
+The readout was re-derived from the literature, committed (`6436e88`), then implemented with β calibrated on naive flies only (`617673d`, β = 0.00123). The gate ran once.
+
+**Signs from dopamine identity:** 54 rows +1, 31 rows −1, 11 rows 0.
+
+**Gate results:**
+
+| Check | Result |
+|---|---|
+| KC fraction | 6.3–8.0% ✓ |
+| Naive expected PI | −0.037…+0.150 ✓ |
+| Specificity | +0.001 ✓ |
+| Trial time | 0.74 s ✓ |
+| **Appetitive** | **+0.012 ✗** (sign now correct, magnitude far too small) |
+| **Aversive** | **−0.003 ✗** |
+| **Extinction** | **✗** |
+
+**Why:** learning shifts the summed MBON drive by about 20 Hz, while innate differences between untrained odors are about 245 Hz (sun/moon). A β that keeps naive flies indifferent therefore makes learned changes invisible; PI 0.2 would need roughly 330 Hz of learned change. In this connectome circuit, innate odor-specific MBON responses dominate learned ones.
+
+**Outcome:** per §15, the connectome-spiking learning feature stops here. Next step, if any: option 2, a classic rate-based mushroom-body model, possibly constrained by the connectome's PN→KC and KC→MBON wiring.
