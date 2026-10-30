@@ -7,8 +7,10 @@ import pytest
 from flybrain.memory_config import MemoryConfig
 from flybrain.odor import normalize_word, odor_code, odor_inputs
 
-POOL = [f"G{i:02d}" for i in range(40)]
+ALL = [f"G{i:02d}" for i in range(40)] + ["V", "DA1"]
 EXCLUDED = ["V", "DA1"]
+# pool filtered exactly as load_memory_config does: sorted, exclusions removed
+POOL = sorted(g for g in ALL if g not in set(EXCLUDED))
 
 
 def toy_mcfg(rate=80.0):
@@ -25,10 +27,21 @@ def toy_mcfg(rate=80.0):
 def test_normalize():
     assert normalize_word(" Treat! ") == normalize_word("TREAT") == normalize_word("treat") == "treat"
     assert normalize_word("นี่น้ำตาล") == "นี่น้ำตาล"
+    assert normalize_word("น้ำ") == "น้ำ" and normalize_word("นี่") == "นี่"
+    assert normalize_word("«น้ำ»") == "น้ำ"
     for bad in ("!!!", "", "a" * 31):
         with pytest.raises(ValueError, match="invalid word"):
             normalize_word(bad)
     assert normalize_word("a" * 30) == "a" * 30
+
+
+@pytest.mark.parametrize("x", ["İ", " Treat! ", "น้ำ", "«น้ำ»", "É"])
+def test_normalize_idempotent(x):
+    assert normalize_word(normalize_word(x)) == normalize_word(x)
+
+
+def test_code_golden():
+    assert odor_code("treat", POOL) == ["G02", "G13", "G31"]
 
 
 def test_code_deterministic():
@@ -43,6 +56,7 @@ def test_code_independent_of_case():
 
 
 def test_code_never_excluded():
+    assert not set(EXCLUDED) & set(POOL) and len(POOL) == 40
     rng = random.Random(0)
     for _ in range(200):
         w = "".join(rng.choices(string.ascii_lowercase, k=rng.randint(1, 12)))

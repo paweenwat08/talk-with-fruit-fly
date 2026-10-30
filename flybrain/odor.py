@@ -2,8 +2,6 @@
 import hashlib
 import unicodedata
 
-import numpy as np
-
 from flybrain.memory_config import MemoryConfig
 
 MAX_LEN = 30
@@ -15,7 +13,7 @@ def _strippable(c: str) -> bool:
 
 
 def normalize_word(s: str) -> str:
-    s = unicodedata.normalize("NFC", s).lower()
+    s = unicodedata.normalize("NFC", unicodedata.normalize("NFC", s).lower())
     i, j = 0, len(s)
     while i < j and _strippable(s[i]):
         i += 1
@@ -28,10 +26,15 @@ def normalize_word(s: str) -> str:
 
 
 def odor_code(word: str, pool: list[str]) -> list[str]:
-    """3 sorted glomeruli for an already-normalised word."""
-    digest = hashlib.sha256(word.encode("utf-8")).digest()
-    rng = np.random.default_rng(int.from_bytes(digest[:8], "big"))
-    return sorted(pool[int(i)] for i in rng.choice(len(pool), CODE_SIZE, replace=False))
+    """3 sorted glomeruli for an already-normalised word.
+
+    Ranks each glomerulus by sha256(word NUL glomerulus) and keeps the 3 smallest.
+    Pure hashlib (no numpy RNG) so codes persisted in the vault never change.
+    """
+    def rank(g: str) -> bytes:
+        return hashlib.sha256((word + "\x00" + g).encode("utf-8")).digest()
+
+    return sorted(sorted(pool, key=rank)[:CODE_SIZE])
 
 
 def odor_inputs(word: str, mcfg: MemoryConfig, rate_hz: float | None = None) -> dict[int, float]:
