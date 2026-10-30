@@ -15,7 +15,6 @@ PRESETS = ("naive", "appetitive", "aversive", "extinction", "custom")
 SIGNALS = ("reward", "punishment")
 MODES = ("optogenetic", "natural")
 PRESET_SIGNAL = {"appetitive": "reward", "aversive": "punishment", "extinction": "punishment"}
-NO_EFFECT_PI = 0.1  # |PI| below this reads as "no clear preference"
 
 
 class SameWordError(ValueError):
@@ -41,7 +40,16 @@ class ProtocolRequest:
         self.signal = PRESET_SIGNAL.get(self.preset, self.signal)
         if self.signal not in SIGNALS:
             raise ValueError(f"unknown signal: {self.signal!r}")
-        for name, lo in (("pairings", 1), ("extinction", 0)):
+        # only the counts this preset uses: naive none, appetitive/aversive pairings,
+        # extinction both (m >= 1), custom both (m >= 0)
+        used = {
+            "naive": (),
+            "appetitive": (("pairings", 1),),
+            "aversive": (("pairings", 1),),
+            "extinction": (("pairings", 1), ("extinction", 1)),
+            "custom": (("pairings", 1), ("extinction", 0)),
+        }[self.preset]
+        for name, lo in used:
             v = getattr(self, name)
             if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= 12:
                 raise ValueError(f"{name} must be an integer in {lo}-12, got {v!r}")
@@ -70,16 +78,29 @@ def _merge(*dicts: dict) -> dict[int, float]:
     return out
 
 
-def _test_settings(settings: SimSettings, mcfg, seed: int) -> SimSettings:
-    p = mcfg.params
-    return dataclasses.replace(settings, trials=int(p["test_trials"]), sim_ms=float(p["trial_ms"]), seed=seed)
-
-
-def _test_drive(word, weights, mcfg, simulate_fn, settings, seed) -> np.ndarray:
+def _test_drive(word, weights, mcfg, simulate_fn, settings: SimSettings, seed: int) -> np.ndarray:
     """One T-maze arm: test_trials flies smelling `word` (None = air, no input)."""
+    p = mcfg.params
     inputs = {} if word is None else odor_inputs(word, mcfg)
-    rates = simulate_fn(weights, inputs, _test_settings(settings, mcfg, seed))
-    return tmaze.drive(rates.trial_hz, mcfg)
+    arm = dataclasses.replace(settings, trials=int(p["test_trials"]), sim_ms=float(p["trial_ms"]), seed=seed)
+    return tmaze.drive(simulate_fn(weights, inputs, arm).trial_hz, mcfg)
+
+
+def _preference(weights: Weights, a: str, b: str | None, mcfg, simulate_fn, settings: SimSettings,
+                drive_a=None, after=None) -> tuple[dict, np.ndarray]:
+    """The one T-maze seed scheme: A simulated at settings.seed, B (None = air) at
+    settings.seed + 1, choices drawn with settings.seed. `drive_a` reuses an A arm
+    already run under this scheme; `after(word)` is called after each simulated arm.
+    Returns (preference dict with "a"/"b", drive_a)."""
+    if drive_a is None:
+        drive_a = _test_drive(a, weights, mcfg, simulate_fn, settings, settings.seed)
+        if after is not None:
+            after(a)
+    drive_b = _test_drive(b, weights, mcfg, simulate_fn, settings, settings.seed + 1)
+    if after is not None:
+        after(b)
+    pref = tmaze.preference(drive_a, drive_b, mcfg.params["beta"], settings.seed)
+    return {**pref, "a": a, "b": b}, drive_a
 
 
 def test_preference(word_a: str, word_b: str | None, base: Weights, mcfg,
@@ -88,17 +109,15 @@ def test_preference(word_a: str, word_b: str | None, base: Weights, mcfg,
     a = normalize_word(word_a)
     b = None if word_b is None else normalize_word(word_b)
     weights = effective_weights(base, list(memories.values()), mcfg)
-    da = _test_drive(a, weights, mcfg, simulate_fn, settings, settings.seed)
-    db = _test_drive(b, weights, mcfg, simulate_fn, settings, settings.seed + 1)
-    return {**tmaze.preference(da, db, mcfg.params["beta"], settings.seed), "a": a, "b": b}
+    return _preference(weights, a, b, mcfg, simulate_fn, settings)[0]
 
 
 test_preference.__test__ = False  # not a pytest test despite the name
 
 
-def _interpretation(a: str, b: str | None, pi: float) -> str:
+def _interpretation(a: str, b: str | None, pi: float, se: float) -> str:
     other = "air" if b is None else f"'{b}'"
-    if abs(pi) < NO_EFFECT_PI:
+    if abs(pi) <= se:
         return f"Flies showed no clear preference between '{a}' and {other} (PI {pi:+.2f})"
     verb = "approached" if pi > 0 else "avoided"
     return f"Flies {verb} '{a}' over {other} (PI {pi:+.2f})"
@@ -108,7 +127,8 @@ def run_protocol(req: ProtocolRequest, base: Weights, mcfg, memories: dict, simu
                  settings: SimSettings, channels_cfg=None, on_trial=None) -> dict:
     """Run training trials then the T-maze test. Never mutates `memories`.
 
-    Trial seeds are settings.seed + trial index, so a protocol is reproducible.
+    Training-trial seeds are settings.seed + trial index; the test uses _preference's
+    scheme on settings.seed, so a protocol is reproducible and its PIs match test_preference.
     Raises whatever simulate_fn raises; nothing is returned (or persisted) then.
     """
     req.validate()
@@ -128,6 +148,7 @@ def run_protocol(req: ProtocolRequest, base: Weights, mcfg, memories: dict, simu
         return effective_weights(base, others + [WordMemory(cs, factors, scale)], mcfg)
 
     dan_rows = mcfg.pam_rows if req.signal == "reward" else mcfg.ppl1_rows
+    teach: dict[int, float] = {}
     if req.mode == "optogenetic":
         teach = {int(r): float(p["dan_rate_hz"]) for r in dan_rows}
     elif n > 0:
@@ -162,28 +183,25 @@ def run_protocol(req: ProtocolRequest, base: Weights, mcfg, memories: dict, simu
         rates = train("extinction", cs, odor_inputs(cs, mcfg))
         factors = extinguish(factors, rates.mean_hz, mcfg)
 
-    # --- T-maze test: CS+, CS- (if any), air ------------------------------------
+    # --- T-maze test: same core and seed scheme as test_preference ---------------
+    # CS+ arm at settings.seed, CS- and air arms at settings.seed + 1, choices at settings.seed.
     test_weights = weights_now() if n > 0 else effective_weights(base, list(memories.values()), mcfg)
-    drives = {}
-    for word in dict.fromkeys([cs, req.cs_minus, None]):
-        drives[word] = _test_drive(word, test_weights, mcfg, simulate_fn, settings,
-                                   settings.seed + len(trials))
-        record("test", word)
+    after = lambda word: record("test", word)  # noqa: E731
+    main, drive_cs = _preference(test_weights, cs, req.cs_minus, mcfg, simulate_fn, settings, after=after)
+    vs_air = main if req.cs_minus is None else _preference(
+        test_weights, cs, None, mcfg, simulate_fn, settings, drive_a=drive_cs, after=after)[0]
     beta = p["beta"]
-    main = tmaze.preference(drives[cs], drives[req.cs_minus], beta, settings.seed)
-    vs_air = (main if req.cs_minus is None
-              else tmaze.preference(drives[cs], drives[None], beta, settings.seed + 1))
 
     result = {
         **main,
-        "a": cs,
-        "b": req.cs_minus,
-        "interpretation": _interpretation(cs, req.cs_minus, main["pi"]),
+        "interpretation": _interpretation(cs, req.cs_minus, main["pi"], main["se"]),
         "pi_vs_air": vs_air["pi"],
+        "flags": [t["i"] for t in trials if t["flag"] == "weak_dopamine"],
         "params": {
             "eta": p["eta"], "epsilon": p["epsilon"], "beta": beta,
             "odor_rate_hz": p["odor_rate_hz"], "dan_rate_hz": p["dan_rate_hz"],
             "mode": req.mode, "signal": req.signal if n > 0 else None, "n": n, "m": m,
+            "seed": settings.seed,
         },
     }
     updated = WordMemory(cs, factors, scale) if n > 0 else None

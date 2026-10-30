@@ -7,7 +7,8 @@ from scipy.sparse import csr_matrix
 from flybrain.memory import WordMemory, effective_weights
 from flybrain.memory_config import MemoryConfig
 from flybrain.models import Channel, Config, FiringRates, SimSettings, Weights
-from flybrain.protocol import ProtocolRequest, SameWordError, run_protocol, test_preference as tpref
+from flybrain.protocol import ProtocolRequest, SameWordError, _interpretation, run_protocol
+from flybrain.protocol import test_preference as tpref
 
 # rows: 0-3 ORN (glomeruli g0..g3), 4-5 KC, 6 MBON (+1, PAM), 7 MBON (-1, PPL1),
 #       8 PAM, 9 PPL1, 10 sugar GRN, 11 bitter GRN
@@ -57,7 +58,8 @@ def channels():
 
 
 class Stub:
-    """Rate = input rate on each stimulated row, plus KC_HZ on every KC."""
+    """Rate = input rate on each stimulated row, plus KC_HZ on every KC, plus
+    seed-dependent per-trial noise on the MBONs (so results depend on the seed scheme)."""
 
     def __init__(self, fail_on=None):
         self.calls, self.fail_on = [], fail_on
@@ -70,8 +72,9 @@ class Stub:
         for k, v in inputs.items():
             r[k] += v
         r[[4, 5]] += KC_HZ
-        trial = np.repeat(r[:, None], settings.trials, axis=1).astype(np.float32)
-        return FiringRates(r, np.zeros(N), trial)
+        trial = np.repeat(r[:, None], settings.trials, axis=1)
+        trial[[6, 7]] += np.random.default_rng(settings.seed).random((2, settings.trials)) * 40
+        return FiringRates(trial.mean(axis=1), np.zeros(N), trial.astype(np.float32))
 
 
 def run(req, memories=None, stub=None, **kw):
@@ -99,13 +102,16 @@ def test_appetitive_order():
     for keys, _, s in stub.calls[12:]:
         assert s.trials == 10 and PAM not in keys
     assert stub.calls[-1][0] == []  # air
-    assert len({s.seed for _, _, s in stub.calls}) == len(stub.calls)
+    train_seeds = [s.seed for _, _, s in stub.calls[:12]]
+    assert train_seeds == [3 + i for i in range(12)]
+    assert [s.seed for _, _, s in stub.calls[12:]] == [3, 4, 4]  # CS+ at seed, CS-/air at seed+1
     res = out["result"]
     for key in ("pi", "se", "n_a", "n_b", "a", "b", "choices", "interpretation", "pi_vs_air"):
         assert key in res
     assert (res["a"], res["b"]) == ("treat", "plain")
     assert set(res["params"]) >= {"eta", "epsilon", "beta", "odor_rate_hz", "dan_rate_hz",
-                                   "mode", "signal", "n", "m"}
+                                   "mode", "signal", "n", "m", "seed"}
+    assert res["params"]["seed"] == 3 and res["flags"] == []
     assert out["updated"].word == "treat" and (out["updated"].factors < 1).any()
 
 
@@ -171,6 +177,7 @@ def test_natural_mode_flags_weak_dopamine():
     assert all(10 in keys and PAM not in keys
                for (keys, _, _), t in zip(stub.calls, out["trials"]) if t["kind"] == "pair")
     assert all(t["dan_hz"] == 0.0 and t["flag"] == "weak_dopamine" for t in pairs)
+    assert out["result"]["flags"] == [t["i"] for t in pairs] == list(range(0, 12, 2))
     opto, _ = run(ProtocolRequest("appetitive", "treat", "plain"))
     assert all(t["flag"] is None for t in opto["trials"])
 
@@ -189,6 +196,8 @@ def test_same_word_rejected():
 def test_invalid_requests():
     for req in (ProtocolRequest("appetitive", "  ", "x"), ProtocolRequest("bogus", "a", "b"),
                 ProtocolRequest("custom", "a", "b", pairings=0),
+                ProtocolRequest("appetitive", "a", "b", pairings=13),
+                ProtocolRequest("extinction", "a", "b", extinction=0),
                 ProtocolRequest("custom", "a", "b", extinction=13),
                 ProtocolRequest("custom", "a", "b", mode="laser")):
         with pytest.raises(ValueError):
@@ -225,3 +234,39 @@ def test_preference_function():
     assert len(stub.calls) == 2 and stub.calls[1][0] == []
     assert (res["a"], res["b"]) == ("treat", None)
     assert res["n_a"] + res["n_b"] == 10
+
+
+def test_validate_ignores_unused_counts():
+    ProtocolRequest("naive", "a", "b", pairings=0, extinction=99).validate()
+    ProtocolRequest("appetitive", "a", "b", extinction=99).validate()
+    ProtocolRequest("custom", "a", "b", extinction=0).validate()
+
+
+def test_natural_naive_needs_no_channels():
+    out, _ = run(ProtocolRequest("naive", "a", "b", mode="natural"))
+    assert out["result"]["flags"] == []
+
+
+@pytest.mark.parametrize("preset", ["appetitive", "extinction", "naive"])
+def test_pis_match_test_preference(preset):
+    w, mc = toy()
+    memories = {"other": WordMemory("other", np.full(4, 0.7))}
+    settings = SimSettings(seed=11)
+    out = run_protocol(ProtocolRequest(preset, "Treat", "plain"), w, mc, memories, Stub(), settings)
+    after = dict(memories)
+    if out["updated"] is not None:
+        after["treat"] = out["updated"]
+    res = out["result"]
+    vs_air = tpref("treat", None, w, mc, after, Stub(), settings)
+    vs_minus = tpref("treat", "plain", w, mc, after, Stub(), settings)
+    assert res["pi_vs_air"] == vs_air["pi"]
+    assert (res["pi"], res["choices"]) == (vs_minus["pi"], vs_minus["choices"])
+
+
+def test_interpretation_uses_se():
+    # n = 10: PI 0.2 -> se 0.31 (no clear preference); PI 0.6 -> se 0.25 (clear)
+    assert "no clear preference" in _interpretation("treat", None, 0.2, 0.31)
+    assert "no clear preference" in _interpretation("treat", "x", -0.2, 0.31)
+    assert _interpretation("treat", None, 0.6, 0.25) == "Flies approached 'treat' over air (PI +0.60)"
+    assert _interpretation("treat", "x", -0.6, 0.25) == "Flies avoided 'treat' over 'x' (PI -0.60)"
+    assert "approached" in _interpretation("treat", None, 1.0, 0.0)
