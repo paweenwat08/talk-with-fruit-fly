@@ -74,3 +74,25 @@ The readout was re-derived from the literature, committed (`6436e88`), then impl
 **Why:** learning shifts the summed MBON drive by about 20 Hz, while innate differences between untrained odors are about 245 Hz (sun/moon). A β that keeps naive flies indifferent therefore makes learned changes invisible; PI 0.2 would need roughly 330 Hz of learned change. In this connectome circuit, innate odor-specific MBON responses dominate learned ones.
 
 **Outcome:** per §15, the connectome-spiking learning feature stops here. Next step, if any: option 2, a classic rate-based mushroom-body model, possibly constrained by the connectome's PN→KC and KC→MBON wiring.
+
+## Rate-model attempt (spec §16): gate PASSED
+
+Connectome-wired rate model, calibration committed in `ca2cc30` (naive flies only), gate run once at seed 0: KC active fraction 5.0–9.8%; naive expected PI −0.098..+0.150; appetitive +0.533; aversive −0.396; extinction −0.396 → −0.150; specificity +0.008; 0.01 s/trial.
+
+## Robustness check (informational, after the rate-model gate)
+
+`scripts/robustness_rate.py`, committed parameters, nothing retuned. Words were fixed before running. Fresh naive pairs: tree/fish, book/rain, fire/bird, milk/stone, night/gold (seeds 0–4). Fresh CS+/CS− pairs: honey/smoke, coffee/garlic, lemon/rose (seed 0). Counts are inside the §14 thresholds.
+
+| Check | In threshold | Range |
+|---|---|---|
+| KC fraction, 5 gate words x seeds 1–4 | 18/20 | 0.048–0.096 |
+| Naive expected PI, gate pairs x seeds 1–4 | 17/20 | −0.101..+0.163 |
+| Naive expected PI, 5 fresh pairs x seeds 0–4 | 15/25 | −0.141..+0.173 |
+| Appetitive, seeds 1–4 | 4/4 | +0.533..+0.543 |
+| Aversive, seeds 1–4 | 4/4 | −0.404..−0.393 |
+| Extinction lowers \|PI\|, seeds 1–4 | 4/4 | −0.147..−0.157 (from ≈ −0.40) |
+| Appetitive, 3 fresh CS+/CS− pairs, seed 0 | 3/3 | +0.442..+0.579 |
+| Aversive, 3 fresh CS+/CS− pairs, seed 0 | 3/3 | −0.462..−0.314 |
+| Specificity delta, seeds 1–4 | 4/4 | +0.008..+0.009 |
+
+Reading: learning, extinction and specificity are robust across seeds and new words. The naive-indifference check is not. The expected PI barely moves with seed (a given pair gives nearly the same value each time), so the failures are word-pair-specific innate biases, not noise. The gate pair apple/pear sits at the edge (+0.149..+0.163, failing at 3 of 4 new seeds), and 2 of the 5 fresh pairs (about +0.16 to +0.17) exceed 0.15. KC sparseness fails for 2 of 20 draws (0.048 and 0.049 just under 0.05). The seed-0 pass therefore had little margin on the naive and KC checks.
