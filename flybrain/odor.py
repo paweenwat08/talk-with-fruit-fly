@@ -1,0 +1,40 @@
+"""Word -> odor: a normalised word hashes to a fixed set of 3 glomeruli."""
+import hashlib
+import unicodedata
+
+import numpy as np
+
+from flybrain.memory_config import MemoryConfig
+
+MAX_LEN = 30
+CODE_SIZE = 3
+
+
+def _strippable(c: str) -> bool:
+    return c.isspace() or unicodedata.category(c)[0] in ("P", "Z")
+
+
+def normalize_word(s: str) -> str:
+    s = unicodedata.normalize("NFC", s).lower()
+    i, j = 0, len(s)
+    while i < j and _strippable(s[i]):
+        i += 1
+    while j > i and _strippable(s[j - 1]):
+        j -= 1
+    s = s[i:j]
+    if not 1 <= len(s) <= MAX_LEN:
+        raise ValueError("invalid word")
+    return s
+
+
+def odor_code(word: str, pool: list[str]) -> list[str]:
+    """3 sorted glomeruli for an already-normalised word."""
+    digest = hashlib.sha256(word.encode("utf-8")).digest()
+    rng = np.random.default_rng(int.from_bytes(digest[:8], "big"))
+    return sorted(pool[int(i)] for i in rng.choice(len(pool), CODE_SIZE, replace=False))
+
+
+def odor_inputs(word: str, mcfg: MemoryConfig, rate_hz: float | None = None) -> dict[int, float]:
+    rate = mcfg.params["odor_rate_hz"] if rate_hz is None else rate_hz
+    code = odor_code(normalize_word(word), mcfg.glomeruli)
+    return {int(r): float(rate) for g in code for r in mcfg.orn_rows[g]}
