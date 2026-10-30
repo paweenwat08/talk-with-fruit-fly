@@ -35,6 +35,16 @@ function channelById(id) {
   return channels.find((c) => c.id === id);
 }
 
+// the sense's SVG icon (icons.js); a channel without one keeps its emoji. Decorative either way.
+function senseMark(id, ch) {
+  const svg = channelIcon(id);
+  if (svg) return svg;
+  if (!ch || !ch.emoji) return null;
+  const em = el("span", "emoji", ch.emoji);
+  em.setAttribute("aria-hidden", "true");
+  return em;
+}
+
 function fmtHz(x) {
   const n = Number(x) || 0;
   return Math.abs(n) < 10 ? n.toFixed(1).replace(/\.0$/, "") : String(Math.round(n));
@@ -96,9 +106,10 @@ function applyBehaviors(svg, behaviors) {
 
 // ---------- cards ----------
 
-function addUserBubble(text, kind) {
+function addUserBubble(text, kind, iconNode) {
   const row = el("div", "msg msg-user");
   const bubble = el("div", "bubble" + (kind === "stim" ? " bubble-stim" : ""), text);
+  if (iconNode) bubble.prepend(iconNode, document.createTextNode(" "));
   row.append(bubble);
   thread.append(row);
 }
@@ -136,11 +147,8 @@ function translationChips(translation) {
   for (const c of translation.channels || []) {
     const ch = channelById(c.id);
     const li = el("li", "chip chip-static");
-    if (ch && ch.emoji) {
-      const em = el("span", "emoji", ch.emoji);
-      em.setAttribute("aria-hidden", "true");
-      li.append(em, document.createTextNode(" "));
-    }
+    const mark = senseMark(c.id, ch);
+    if (mark) li.append(mark, document.createTextNode(" "));
     li.append(document.createTextNode(c.id + " · " + c.intensity));
     list.append(li);
   }
@@ -238,9 +246,9 @@ function examplePrompts() {
     const li = el("li");
     const btn = el("button", "chip chip-example");
     btn.type = "button";
-    const em = el("span", "emoji", ch.emoji);
-    em.setAttribute("aria-hidden", "true");
-    btn.append(em, document.createTextNode(" " + ch.example));
+    const mark = senseMark(ch.id, ch);
+    if (mark) btn.append(mark);
+    btn.append(document.createTextNode(" " + ch.example));
     btn.addEventListener("click", () => sendMessage(ch.example));
     li.append(btn);
     ul.append(li);
@@ -391,7 +399,7 @@ function sendMessage(text) {
 function stimulate(ch) {
   if (busy) return;
   const intensity = ch.chip_intensity || "med";
-  addUserBubble((ch.emoji ? ch.emoji + " " : "") + ch.label + " · " + intensity, "stim");
+  addUserBubble(ch.label + " · " + intensity, "stim", senseMark(ch.id, ch));
   post("/api/stimulate", { channels: [{ id: ch.id, intensity }] }, newCard(), false);
 }
 
@@ -433,9 +441,9 @@ async function loadChannels() {
   for (const ch of channels) {
     const btn = el("button", "chip chip-channel");
     btn.type = "button";
-    const em = el("span", "emoji", ch.emoji);
-    em.setAttribute("aria-hidden", "true");
-    btn.append(em, document.createTextNode(" " + ch.label));
+    const mark = senseMark(ch.id, ch);
+    if (mark) btn.append(mark);
+    btn.append(document.createTextNode(" " + ch.label));
     if (ch.note) btn.title = ch.note;
     btn.addEventListener("click", () => stimulate(ch));
     chipsBox.append(btn);
