@@ -10,11 +10,13 @@ from flybrain.models import Channel, Config, FiringRates, SimSettings, Weights
 from flybrain.protocol import ProtocolRequest, SameWordError, _interpretation, run_protocol
 from flybrain.protocol import test_preference as tpref
 
-# rows: 0-3 ORN (glomeruli g0..g3), 4-5 KC, 6 MBON (+1, PAM), 7 MBON (-1, PPL1),
+# rows: 0-3 uniglomerular PN (glomeruli g0..g3), 4-5 KC, 6 MBON (+1, PAM), 7 MBON (-1, PPL1),
 #       8 PAM, 9 PPL1, 10 sugar GRN, 11 bitter GRN
 N = 12
 PAM, PPL1 = 8, 9
 KC_HZ = 50.0
+BG_HZ = 5.0  # MBON background (spec §14.3)
+MBONS = [6, 7]
 
 
 def toy():
@@ -27,7 +29,7 @@ def toy():
     m = csr_matrix(dense)
     m.sort_indices()
     ids = np.arange(1000, 1000 + N, dtype=np.int64)
-    w = Weights(m, ids, ["ORN"] * 4 + ["KC"] * 2 + ["MBON"] * 2 + ["PAM", "PPL1", "GRN", "GRN"],
+    w = Weights(m, ids, ["PN"] * 4 + ["KC"] * 2 + ["MBON"] * 2 + ["PAM", "PPL1", "GRN", "GRN"],
                 {int(r): i for i, r in enumerate(ids)})
     syn_pre, syn_post = np.array([4, 4, 5, 5]), np.array([6, 7, 6, 7])
     pos = []
@@ -35,7 +37,7 @@ def toy():
         lo, hi = m.indptr[a], m.indptr[a + 1]
         pos.append(lo + int(np.where(m.indices[lo:hi] == b)[0][0]))
     mc = MemoryConfig(
-        glomeruli=["g0", "g1", "g2", "g3"], orn_rows={f"g{i}": np.array([i]) for i in range(4)},
+        glomeruli=["g0", "g1", "g2", "g3"], pn_rows={f"g{i}": np.array([i]) for i in range(4)},
         kc_rows=np.array([4, 5]), mbon_rows=np.array([6, 7]),
         pam_rows=np.array([PAM]), ppl1_rows=np.array([PPL1]),
         mbon_sign=np.array([1, -1], dtype=np.int8),
@@ -45,7 +47,7 @@ def toy():
                    7: (np.array([PPL1]), np.array([5.0], dtype=np.float32))},
         params={"odor_rate_hz": 100.0, "kc_threshold_hz": 2.0, "dan_rate_hz": 200.0, "dan_ref_hz": 50.0,
                 "dan_min_hz": 5.0, "eta": 0.5, "epsilon": 0.2, "floor": 0.05, "beta": 0.05,
-                "test_trials": 10, "trial_ms": 1000.0},
+                "test_trials": 10, "trial_ms": 1000.0, "mbon_background_hz": BG_HZ},
         natural={"reward": "sugar", "punishment": "bitter"},
     )
     return w, mc
@@ -62,10 +64,11 @@ class Stub:
     seed-dependent per-trial noise on the MBONs (so results depend on the seed scheme)."""
 
     def __init__(self, fail_on=None):
-        self.calls, self.fail_on = [], fail_on
+        self.calls, self.fail_on, self.inputs = [], fail_on, []
 
     def __call__(self, weights, inputs, settings):
         self.calls.append((sorted(inputs), zlib.crc32(weights.matrix.data.tobytes()), settings))
+        self.inputs.append(dict(inputs))
         if self.fail_on is not None and len(self.calls) == self.fail_on:
             raise RuntimeError("boom")
         r = np.zeros(N)
@@ -101,12 +104,13 @@ def test_appetitive_order():
         assert t["signal"] == ("reward" if t["kind"] == "pair" else None)
     for keys, _, s in stub.calls[12:]:
         assert s.trials == 10 and PAM not in keys
-    assert stub.calls[-1][0] == []  # air
+    assert stub.calls[-1][0] == MBONS  # air: MBON background only
     train_seeds = [s.seed for _, _, s in stub.calls[:12]]
     assert train_seeds == [3 + i for i in range(12)]
     assert [s.seed for _, _, s in stub.calls[12:]] == [3, 4, 4]  # CS+ at seed, CS-/air at seed+1
     res = out["result"]
-    for key in ("pi", "se", "n_a", "n_b", "a", "b", "choices", "interpretation", "pi_vs_air"):
+    for key in ("pi", "se", "n_a", "n_b", "a", "b", "choices", "interpretation", "pi_vs_air",
+                "expected_pi", "expected_pi_vs_air"):
         assert key in res
     assert (res["a"], res["b"]) == ("treat", "plain")
     assert set(res["params"]) >= {"eta", "epsilon", "beta", "odor_rate_hz", "dan_rate_hz",
@@ -211,6 +215,7 @@ def test_naive_has_no_training_trials():
     out, stub = run(ProtocolRequest("naive", "a", None))
     assert kinds(out) == ["test"] * 2
     assert out["result"]["b"] is None and out["result"]["pi_vs_air"] == out["result"]["pi"]
+    assert out["result"]["expected_pi_vs_air"] == out["result"]["expected_pi"]
 
 
 def test_custom_without_cs_minus_and_on_trial():
@@ -231,7 +236,9 @@ def test_preference_function():
     w, mc = toy()
     stub = Stub()
     res = tpref("Treat", None, w, mc, {}, stub, SimSettings(seed=1))
-    assert len(stub.calls) == 2 and stub.calls[1][0] == []
+    assert len(stub.calls) == 2 and stub.calls[1][0] == MBONS
+    assert all(i[6] == BG_HZ and i[7] == BG_HZ for i in stub.inputs)
+    assert -1.0 <= res["expected_pi"] <= 1.0
     assert (res["a"], res["b"]) == ("treat", None)
     assert res["n_a"] + res["n_b"] == 10
 
@@ -261,6 +268,8 @@ def test_pis_match_test_preference(preset):
     vs_minus = tpref("treat", "plain", w, mc, after, Stub(), settings)
     assert res["pi_vs_air"] == vs_air["pi"]
     assert (res["pi"], res["choices"]) == (vs_minus["pi"], vs_minus["choices"])
+    assert res["expected_pi_vs_air"] == vs_air["expected_pi"]
+    assert res["expected_pi"] == vs_minus["expected_pi"]
 
 
 def test_interpretation_uses_se():
@@ -270,3 +279,20 @@ def test_interpretation_uses_se():
     assert _interpretation("treat", None, 0.6, 0.25) == "Flies approached 'treat' over air (PI +0.60)"
     assert _interpretation("treat", "x", -0.6, 0.25) == "Flies avoided 'treat' over 'x' (PI -0.60)"
     assert "approached" in _interpretation("treat", None, 1.0, 0.0)
+
+
+@pytest.mark.parametrize("preset", ["appetitive", "extinction", "naive"])
+def test_mbon_background_on_every_call(preset):
+    """Every simulate call (pairing, CS-, extinction, test arms, air) gets the MBON
+    background, summed with any other input on the same row."""
+    w, mc = toy()
+    mc.pn_rows = {g: np.array([i, 6]) for i, g in enumerate(mc.glomeruli)}  # odor also hits MBON 6
+    stub = Stub()
+    out = run_protocol(ProtocolRequest(preset, "treat", "plain"), w, mc, {}, stub, SimSettings())
+    assert len(stub.inputs) == len(out["trials"]) > 0
+    for inp, t in zip(stub.inputs, out["trials"]):
+        assert inp[7] == BG_HZ
+        odor = t["word"] is not None
+        assert inp[6] == BG_HZ + (mc.params["odor_rate_hz"] if odor else 0.0)
+    air = [i for i, t in zip(stub.inputs, out["trials"]) if t["word"] is None]
+    assert air == [{6: BG_HZ, 7: BG_HZ}]

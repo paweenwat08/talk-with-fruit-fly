@@ -28,7 +28,7 @@ def toy():
         lo, hi = m.indptr[a], m.indptr[a + 1]
         pos.append(lo + int(np.where(m.indices[lo:hi] == b)[0][0]))
     mc = MemoryConfig(
-        glomeruli=[], orn_rows={}, kc_rows=np.array([0, 1]), mbon_rows=np.array([2, 3]),
+        glomeruli=[], pn_rows={}, kc_rows=np.array([0, 1]), mbon_rows=np.array([2, 3]),
         pam_rows=np.array([4]), ppl1_rows=np.array([], dtype=np.int64),
         mbon_sign=np.array([1, -1], dtype=np.int8),
         syn_pos=np.array(pos), syn_pre=syn_pre, syn_post=syn_post,

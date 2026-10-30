@@ -14,8 +14,9 @@ WEIGHTS = ROOT / "data" / "processed" / "brain_weights.npz"
 INDEX = ROOT / "data" / "processed" / "neuron_index.parquet"
 
 # toy rows
-ORN_A, ORN_V, KC1, KC2, MB1, MB2, PAM, PPL = range(8)
-TYPES = ["ORN_A", "ORN_V", "KCab", "KCg-m", "MBON01", "MBON11", "PAM01", "PPL101"]
+ORN_A, ORN_V, KC1, KC2, MB1, MB2, PAM, PPL, PN_A, ORN_VM6L, PN_VM6, ORN_B, PN_AB = range(13)
+TYPES = ["ORN_A", "ORN_V", "KCab", "KCg-m", "MBON01", "MBON11", "PAM01", "PPL101",
+         "A_adPN", "ORN_VM6l", "VM6_adPN", "ORN_B", "A+B_lPN"]
 
 
 def toy_weights():
@@ -44,6 +45,10 @@ def toy_config():
             "exclude": [{"name": "V", "reason": "CO2 glomerulus (innate avoidance)"}],
         },
         "cell_types": {"kc": "^KC", "mbon": "^MBON", "pam": "^PAM", "ppl1": "^PPL10[1-8]$"},
+        "pn_mapping": {
+            "pattern": r"^([A-Za-z0-9]+)_[a-z0-9]*PN\d*$",
+            "aliases": {"VM6l": "VM6"},
+        },
         "mbon_sign": {
             "MBON01": {"sign": -1, "citation": "toy"},
             "MBON11": {"sign": 1, "citation": "toy"},
@@ -61,6 +66,7 @@ def toy_config():
             "beta": 0.05,
             "test_trials": 10,
             "trial_ms": 1000,
+            "mbon_background_hz": 0,
         },
         "natural": {"reward": "sugar", "punishment": "bitter"},
     }
@@ -78,9 +84,24 @@ def mcfg(tmp_path):
 
 
 def test_pool_excludes(mcfg):
-    assert mcfg.glomeruli == ["A"]
-    assert list(mcfg.orn_rows) == ["A"]
-    np.testing.assert_array_equal(mcfg.orn_rows["A"], [ORN_A])
+    # pool = ORN_ glomeruli (A, B, VM6l) minus V; B has no uniglomerular PN -> dropped, warned
+    assert mcfg.glomeruli == ["A", "VM6l"]
+    assert list(mcfg.pn_rows) == ["A", "VM6l"]
+    np.testing.assert_array_equal(mcfg.pn_rows["A"], [PN_A])  # A+B_lPN is not uniglomerular
+    np.testing.assert_array_equal(mcfg.pn_rows["VM6l"], [PN_VM6])  # alias VM6l -> VM6_adPN
+    assert any("B" in w and "no uniglomerular PN" in w for w in mcfg.warnings)
+
+
+def test_pool_from_receptor_types(tmp_path):
+    """The MB circuit has no receptor neurons; the pool comes from the full index's types."""
+    w = toy_weights()
+    circuit_types = [None if t.startswith("ORN_") else t for t in TYPES]
+    sub = Weights(w.matrix, w.root_ids, circuit_types, w.index_of)
+    m = load_memory_config(write(tmp_path, toy_config()), sub, receptor_types=TYPES)
+    assert m.glomeruli == ["A", "VM6l"]
+    np.testing.assert_array_equal(m.pn_rows["A"], [PN_A])
+    with pytest.raises(ValueError, match="glomeruli"):
+        load_memory_config(write(tmp_path, toy_config()), sub)
 
 
 def test_rows_resolved(mcfg):
@@ -126,6 +147,7 @@ def test_mbon_without_dan_is_warned(tmp_path):
 
 def test_params_loaded(mcfg):
     assert mcfg.params["eta"] == 0.5 and mcfg.params["test_trials"] == 10
+    assert mcfg.params["mbon_background_hz"] == 0.0
     assert mcfg.natural == {"reward": "sugar", "punishment": "bitter"}
 
 
@@ -142,6 +164,7 @@ def test_missing_key_raises(tmp_path):
         (("params", "floor"), 0),
         (("params", "eta"), "fast"),
         (("params", "test_trials"), 2.5),
+        (("params", "mbon_background_hz"), -1),
         (("mbon_sign", "MBON01", "sign"), 2),
     ],
 )
@@ -188,6 +211,10 @@ def test_real_config_loads():
     assert m.kc_rows.size == 5177
     assert m.ppl1_rows.size == 16
     assert (m.mbon_sign == 1).any() and (m.mbon_sign == -1).any()
+    assert set(m.pn_rows) == set(m.glomeruli) and len(m.glomeruli) >= 45
+    np.testing.assert_array_equal(m.pn_rows["VM6l"], m.pn_rows["VM6v"])
+    for g, rows in m.pn_rows.items():
+        assert rows.size and all(w.cell_types[r].split("_")[0] in (g, "VM6") for r in rows)
     assert np.all(w.matrix.data[m.syn_pos] > 0)
     for j in m.mbon_rows:
         root = str(int(w.root_ids[j]))

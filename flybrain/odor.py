@@ -38,6 +38,10 @@ def odor_code(word: str, pool: list[str]) -> list[str]:
 
 
 def odor_inputs(word: str, mcfg: MemoryConfig, rate_hz: float | None = None) -> dict[int, float]:
+    """Poisson input on the uniglomerular PNs of the word's 3 glomeruli (spec §14.2).
+
+    Glomeruli that share PNs (VM6l/m/v -> VM6_adPN) give each shared row the rate once.
+    """
     rate = mcfg.params["odor_rate_hz"] if rate_hz is None else rate_hz
     code = odor_code(normalize_word(word), mcfg.glomeruli)
-    return {int(r): float(rate) for g in code for r in mcfg.orn_rows[g]}
+    return {int(r): float(rate) for g in code for r in mcfg.pn_rows[g]}

@@ -17,7 +17,7 @@ def toy_mcfg(rate=80.0):
     e = np.array([], dtype=np.int64)
     rows = {g: np.array([2 * i, 2 * i + 1], dtype=np.int64) for i, g in enumerate(POOL)}
     return MemoryConfig(
-        glomeruli=list(POOL), orn_rows=rows, kc_rows=e, mbon_rows=e, pam_rows=e, ppl1_rows=e,
+        glomeruli=list(POOL), pn_rows=rows, kc_rows=e, mbon_rows=e, pam_rows=e, ppl1_rows=e,
         mbon_sign=np.array([], dtype=np.int8), syn_pos=e, syn_pre=e, syn_post=e,
         syn_key=np.zeros((0, 2), dtype=np.int64), mbon_dans={},
         params={"odor_rate_hz": rate}, natural={},
@@ -63,10 +63,10 @@ def test_code_never_excluded():
         assert not set(odor_code(w, POOL)) & set(EXCLUDED)
 
 
-def test_inputs_cover_orns():
+def test_inputs_cover_pns():
     m = toy_mcfg()
     code = odor_code("treat", m.glomeruli)
-    expected = {int(r) for g in code for r in m.orn_rows[g]}
+    expected = {int(r) for g in code for r in m.pn_rows[g]}
     got = odor_inputs(" Treat! ", m)
     assert set(got) == expected and set(got.values()) == {80.0}
     assert set(odor_inputs("treat", m, rate_hz=5.0).values()) == {5.0}

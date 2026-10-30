@@ -78,10 +78,16 @@ def _merge(*dicts: dict) -> dict[int, float]:
     return out
 
 
+def background(mcfg) -> dict[int, float]:
+    """MBON background Poisson input given in every Lab simulation (spec §14.3)."""
+    bg = float(mcfg.params["mbon_background_hz"])
+    return {int(r): bg for r in mcfg.mbon_rows}
+
+
 def _test_drive(word, weights, mcfg, simulate_fn, settings: SimSettings, seed: int) -> np.ndarray:
-    """One T-maze arm: test_trials flies smelling `word` (None = air, no input)."""
+    """One T-maze arm: test_trials flies smelling `word` (None = air: MBON background only)."""
     p = mcfg.params
-    inputs = {} if word is None else odor_inputs(word, mcfg)
+    inputs = _merge(background(mcfg), {} if word is None else odor_inputs(word, mcfg))
     arm = dataclasses.replace(settings, trials=int(p["test_trials"]), sim_ms=float(p["trial_ms"]), seed=seed)
     return tmaze.drive(simulate_fn(weights, inputs, arm).trial_hz, mcfg)
 
@@ -99,8 +105,9 @@ def _preference(weights: Weights, a: str, b: str | None, mcfg, simulate_fn, sett
     drive_b = _test_drive(b, weights, mcfg, simulate_fn, settings, settings.seed + 1)
     if after is not None:
         after(b)
-    pref = tmaze.preference(drive_a, drive_b, mcfg.params["beta"], settings.seed)
-    return {**pref, "a": a, "b": b}, drive_a
+    beta = mcfg.params["beta"]
+    pref = tmaze.preference(drive_a, drive_b, beta, settings.seed)
+    return {**pref, "expected_pi": tmaze.expected_pi(drive_a, drive_b, beta), "a": a, "b": b}, drive_a
 
 
 def test_preference(word_a: str, word_b: str | None, base: Weights, mcfg,
@@ -165,8 +172,10 @@ def run_protocol(req: ProtocolRequest, base: Weights, mcfg, memories: dict, simu
         if on_trial is not None:
             on_trial(entry)
 
+    bg = background(mcfg)
+
     def train(kind, word, inputs):
-        rates = simulate_fn(weights_now(), inputs,
+        rates = simulate_fn(weights_now(), _merge(bg, inputs),
                             dataclasses.replace(trial_settings, seed=settings.seed + len(trials)))
         dan_hz = float(np.mean(rates.mean_hz[dan_rows])) if len(dan_rows) else 0.0
         weak = kind == "pair" and req.mode == "natural" and dan_hz < p["dan_min_hz"]
@@ -196,6 +205,7 @@ def run_protocol(req: ProtocolRequest, base: Weights, mcfg, memories: dict, simu
         **main,
         "interpretation": _interpretation(cs, req.cs_minus, main["pi"], main["se"]),
         "pi_vs_air": vs_air["pi"],
+        "expected_pi_vs_air": vs_air["expected_pi"],
         "flags": [t["i"] for t in trials if t["flag"] == "weak_dopamine"],
         "params": {
             "eta": p["eta"], "epsilon": p["epsilon"], "beta": beta,

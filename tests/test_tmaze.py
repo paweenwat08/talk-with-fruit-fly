@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from flybrain.tmaze import drive, preference
+from flybrain.tmaze import drive, expected_pi, preference
 from test_plasticity import toy  # MBON row 2 sign +1, row 3 sign -1
 
 
@@ -47,3 +47,16 @@ def test_seeded_deterministic():
 def test_preference_length_mismatch():
     with pytest.raises(ValueError):
         preference(np.zeros(3), np.zeros(4), 1.0, 0)
+
+
+def test_expected_pi():
+    d = np.array([1.0, 2.0, 30.0])
+    assert expected_pi(d, d, beta=0.7) == 0.0  # exactly 0 for equal drives
+    a, b = np.array([3.0, 1.0]), np.array([1.0, 2.0])
+    want = np.mean(2.0 / (1.0 + np.exp(-0.5 * np.array([2.0, -1.0]))) - 1.0)
+    assert expected_pi(a, b, 0.5) == pytest.approx(want)
+    assert expected_pi(a + 5, b, 0.5) > 0 and expected_pi(b, a + 5, 0.5) < 0
+    assert expected_pi(np.array([1e6]), np.array([0.0]), 1.0) == 1.0  # no overflow
+    assert isinstance(expected_pi(a, b, 0.5), float)
+    with pytest.raises(ValueError):
+        expected_pi(np.zeros(2), np.zeros(3), 1.0)

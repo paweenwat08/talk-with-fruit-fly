@@ -35,12 +35,30 @@ glomeruli:
     - name: VP3b
       reason: "Thermosensory (FlyWire type TRN_VP3b); not an odor channel. No ORN_ type in v783."
 
+# ---------------------------------------------------------------------------
+# Word -> odor input targets (spec §14.2): the uniglomerular projection neurons
+# (PNs) of each code glomerulus. Rule: a PN type is uniglomerular if it matches
+# `pattern` (`<glomerulus>_<lineage>PN<n>`, no "+" so multiglomerular types such as
+# VP1d+VP4_l2PN1 or M_* never match); its glomerulus is the prefix before the
+# first "_". VM6l, VM6m and VM6v have no PN type of their own in FlyWire v783;
+# their PNs are typed VM6_adPN, so the three share it (`aliases`). A pool glomerulus
+# with no mapped PN is dropped from the pool with a warning (none in v783).
+# The pool itself is still built from the ORN_ types of the full neuron index.
+# ---------------------------------------------------------------------------
+pn_mapping:
+  pattern: '^([A-Za-z0-9]+)_[a-z0-9]*PN\d*$'
+  aliases: {VM6l: VM6, VM6m: VM6, VM6v: VM6}
+
 # Regexes on primary_type.
 cell_types:
   kc: "^KC"                # 5,177 Kenyon cells (KCab*, KCapbp*, KCg*)
   mbon: "^MBON"            # 96 MB output neurons (35 types incl. -like)
   pam: "^PAM"              # 303 reward dopamine neurons
   ppl1: "^PPL10[1-8]$"     # 16 punishment dopamine neurons (PPL101-PPL108)
+  # Memory-centre circuit only (flybrain.mb_circuit, spec §14.1):
+  apl: "^APL$"             # 2 anterior paired lateral neurons
+  dpm: "^DPM$"             # 2 dorsal paired medial neurons
+  pn: "PN"                 # any projection-neuron type; kept only if it synapses onto a KC
 
 # ---------------------------------------------------------------------------
 # MBON numbering. FlyWire v783 MBONxx types follow the hemibrain numbering
@@ -142,9 +160,20 @@ mbon_sign:
   MBON33: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
   MBON35: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
 
-# Starting values; Task 5 calibrates them.
+# Calibration 2026-10-30 (Task 5b), memory-centre circuit, seed 0,
+# `scripts/calibrate_memory.py --mb`:
+#  1. odor_rate_hz (PN drive): 300/350/400/450/500 Hz -> KC fraction (5 words) per rate
+#     0.050-0.066 / 0.057-0.075 / 0.062-0.085 / 0.066-0.095 / 0.072-0.108; lowest with all
+#     5 in [0.05, 0.10] = 300 Hz (Jaccard 0.027-0.048; 0.063-0.080 with MBON background).
+#  2. mbon_background_hz: 5/8/10/12/15/20 Hz -> naive MBON mean 5.3/8.4/10.6/12.7/15.8/21.1 Hz;
+#     8-15 Hz fall in the 6-18 Hz target; 12 Hz is closest to the measured 12.1 Hz.
+#  3. beta: naive |expected PI| < 0.15 for all 5 pairs only at beta 0.03 (of 0.03/0.1/0.3/1/3).
+#  4. eta: NOT calibrated. No eta in 0.1-1.0 gives appetitive expected PI > 0 at any beta:
+#     appetitive training lowers CS+ drive (MBON09, approach, sits in a PAM compartment and
+#     carries most of the odor-evoked approach drive). Aversive expected PI vs CS- is
+#     -0.04..+0.02 for every eta and beta. Gate BLOCKED; eta and epsilon left at 0.5 / 0.2.
 params:
-  odor_rate_hz: 100
+  odor_rate_hz: 300
   kc_threshold_hz: 2
   dan_rate_hz: 200
   dan_ref_hz: 50
@@ -153,9 +182,15 @@ params:
   eta: 0.5
   epsilon: 0.2
   floor: 0.05
-  beta: 0.05
-  test_trials: 10
+  beta: 0.03
+  test_trials: 100
   trial_ms: 1000
+  mbon_background_hz: 12
+  # Target for the naive (no odor) MBON mean rate that mbon_background_hz is
+  # calibrated to. Source: Hafez et al. 2023 eLife 12:e77578 (whole-cell recordings):
+  # "spontaneous firing activity of MBON-α3 with an average frequency of 12.1Hz".
+  # Only one MBON type is measured there; the +-50% width (6-18 Hz) is an assumption.
+  mbon_spontaneous_target_hz: [6, 18]
 
 # Natural-mode teaching signal: channel ids in config/channels.yaml, run at "high".
 natural:

@@ -9,7 +9,15 @@ Prints (Task 5, spec §1 validation gate):
 
 All runs use fixed seeds (SEED below), so the output is deterministic.
 
-    .venv/Scripts/python scripts/calibrate_memory.py
+    .venv/Scripts/python scripts/calibrate_memory.py          # whole brain (Task 5 probe)
+    .venv/Scripts/python scripts/calibrate_memory.py --mb     # memory-centre circuit (spec §14)
+
+--mb mode chooses, in order (task-5b brief): odor_rate_hz (lowest giving 5-10% active
+KCs for all 5 words), mbon_background_hz (naive MBON mean rate, no odor, inside
+params.mbon_spontaneous_target_hz, closest to its middle), beta (naive expected
+|PI| < 0.15 for 5 pairs), then eta (appetitive expected PI), with aversive,
+extinction and specificity checked under those values. It also prints a per-MBON-type
+table (odor-evoked rate change and dopamine compartment) that explains the drive.
 """
 import dataclasses
 import sys
@@ -28,7 +36,8 @@ from flybrain.memory import effective_weights  # noqa: E402
 from flybrain.memory_config import load_memory_config  # noqa: E402
 from flybrain.models import SimSettings  # noqa: E402
 from flybrain.odor import odor_code, odor_inputs  # noqa: E402
-from flybrain.protocol import ProtocolRequest, _test_drive, run_protocol  # noqa: E402
+from flybrain.mb_circuit import build_mb_circuit  # noqa: E402
+from flybrain.protocol import ProtocolRequest, _merge, _test_drive, background, run_protocol  # noqa: E402
 from flybrain.weights import load_weights  # noqa: E402
 
 WEIGHTS = PROJECT_ROOT / "data" / "processed" / "brain_weights.npz"
@@ -141,5 +150,174 @@ def main() -> None:
     print(f"\ntotal {time.perf_counter() - t0:.0f} s", flush=True)
 
 
+# --- memory-centre circuit (spec §14) ---------------------------------------------
+MB_ODOR_RATES = [300, 350, 400, 450, 500]
+MB_BG_RATES = [5, 8, 10, 12, 15, 20]
+MB_BETAS = [0.03, 0.1, 0.3, 1.0, 3.0]
+MB_ETAS = [0.1, 0.3, 0.5, 0.8, 1.0]
+CS_MINUS = "apple"  # shares no glomerulus with "treat" (asserted)
+ROBUST_BG = [0, 10, 40]  # appetitive direction at other backgrounds
+
+
+def _capture(mcfg, store):
+    """simulate wrapper keeping the T-maze drive of every multi-fly arm (CS+, CS-, air)."""
+    def sim(w, inputs, settings):
+        out = simulate(w, inputs, settings)
+        if settings.trials > 1:
+            store.append(tmaze.drive(out.trial_hz, mcfg))
+        return out
+    return sim
+
+
+def _epi_row(da, db, betas):
+    return " ".join(f"{tmaze.expected_pi(da, db, b):+8.3f}" for b in betas)
+
+
+def main_mb() -> None:
+    t0 = time.perf_counter()
+    full = load_weights(WEIGHTS, INDEX)
+    W = build_mb_circuit(full, MEMORY)
+    mcfg = load_memory_config(MEMORY, W, receptor_types=full.cell_types)
+    lo_hz, hi_hz = mcfg.params["mbon_spontaneous_target_hz"]
+    settings = SimSettings(seed=SEED, deadline_s=3600.0)
+    one = dataclasses.replace(settings, trials=1, sim_ms=float(mcfg.params["trial_ms"]))
+    ten = dataclasses.replace(settings, trials=10)
+    thr = mcfg.params["kc_threshold_hz"]
+    pn_rows = [i for i, t in enumerate(W.cell_types) if t and "PN" in t]
+    print(f"MB circuit: {W.matrix.shape[0]} neurons ({len(pn_rows)} PNs), {W.matrix.nnz} connections, "
+          f"|syn| {abs(W.matrix).sum():.0f}; pool {len(mcfg.glomeruli)}; KC->MBON synapses "
+          f"{len(mcfg.syn_pos)}; seed {SEED}; built in {time.perf_counter() - t0:.1f} s", flush=True)
+    for w in mcfg.warnings:
+        if "glomerulus" in w:
+            print("warning:", w)
+    assert not set(odor_code(CS_PLUS, mcfg.glomeruli)) & set(odor_code(CS_MINUS, mcfg.glomeruli))
+
+    # 1. odor_rate_hz ---------------------------------------------------------------
+    print(f"\n== 1. KC active fraction (>= {thr:g} Hz), 1 trial, no MBON background ==", flush=True)
+    print("word      code                        " + " ".join(f"{r:>7}Hz" for r in MB_ODOR_RATES), flush=True)
+    frac = {}
+    for word in KC_WORDS:
+        row = []
+        for r in MB_ODOR_RATES:
+            out = simulate(W, odor_inputs(word, mcfg, r), one)
+            frac[(word, r)] = out.mean_hz[mcfg.kc_rows] >= thr
+            row.append(f"{frac[(word, r)].mean():9.4f}")
+        print(f"{word:<9} {str(odor_code(word, mcfg.glomeruli)):<27} " + " ".join(row), flush=True)
+    ok = [r for r in MB_ODOR_RATES if all(0.05 <= frac[(w, r)].mean() <= 0.10 for w in KC_WORDS)]
+    if not ok:
+        print("STOP: no odor rate gives 5-10% for all 5 words", flush=True)
+        return
+    odor_hz = ok[0]
+    print(f"chosen odor_rate_hz = {odor_hz} (lowest with all 5 words in [0.05, 0.10]; passing: {ok})", flush=True)
+    jac = []
+    for i, a in enumerate(KC_WORDS):
+        for b in KC_WORDS[i + 1:]:
+            x, y = frac[(a, odor_hz)], frac[(b, odor_hz)]
+            jac.append(np.sum(x & y) / max(1, np.sum(x | y)))
+    print(f"Jaccard of active KC sets at {odor_hz} Hz: {min(jac):.3f}-{max(jac):.3f}", flush=True)
+
+    # 2. mbon_background_hz ---------------------------------------------------------
+    print(f"\n== 2. Naive MBON rate, no odor, 10 flies; target {lo_hz}-{hi_hz} Hz ==", flush=True)
+    bg_mean = {}
+    for bg in MB_BG_RATES:
+        mb = with_params(mcfg, mbon_background_hz=float(bg))
+        out = simulate(W, background(mb), ten)
+        r = out.mean_hz[mcfg.mbon_rows]
+        bg_mean[bg] = r.mean()
+        print(f"bg {bg:>4} Hz: MBON mean {r.mean():6.2f} (median {np.median(r):6.2f}, min {r.min():5.2f}, "
+              f"max {r.max():6.2f}); approach {r[mcfg.mbon_sign == 1].mean():6.2f} avoid "
+              f"{r[mcfg.mbon_sign == -1].mean():6.2f}; KC {np.mean(out.mean_hz[mcfg.kc_rows] >= thr):.4f}", flush=True)
+    inside = [b for b in MB_BG_RATES if lo_hz <= bg_mean[b] <= hi_hz]
+    if not inside:
+        print("STOP: no background in range", flush=True)
+        return
+    mid = 0.5 * (lo_hz + hi_hz)
+    bg_hz = min(inside, key=lambda b: abs(bg_mean[b] - mid))
+    print(f"chosen mbon_background_hz = {bg_hz} (inside range: {inside}; closest to {mid:g} Hz)", flush=True)
+    m = with_params(mcfg, odor_rate_hz=float(odor_hz), mbon_background_hz=float(bg_hz))
+    fr = [np.mean(simulate(W, _merge(background(m), odor_inputs(w, m)), one).mean_hz[m.kc_rows] >= thr)
+          for w in KC_WORDS]
+    print(f"KC fraction re-check with background: {' '.join(f'{x:.4f}' for x in fr)}", flush=True)
+
+    # per-MBON-type table (explains the drive) --------------------------------------
+    print("\n== MBON types: sign, cells, KC->MBON synapses per cell, air / odor rate (mean of 5 words, "
+          "10 flies), compartment dopamine d under all-PAM / all-PPL1 at dan_rate_hz ==", flush=True)
+    air = simulate(W, background(m), ten).mean_hz
+    ev = np.mean([simulate(W, _merge(background(m), odor_inputs(w, m)), ten).mean_hz for w in KC_WORDS], axis=0)
+    N = W.matrix.shape[0]
+
+    def dop(rows):
+        r = np.zeros(N)
+        r[rows] = m.params["dan_rate_hz"]
+        return {j: float(np.clip((np.asarray(w, float) * r[d]).sum() / np.sum(w) / m.params["dan_ref_hz"], 0, 1))
+                for j, (d, w) in m.mbon_dans.items()}
+    dp, dq = dop(m.pam_rows), dop(m.ppl1_rows)
+    kc_in = np.asarray(W.matrix[m.kc_rows].sum(axis=0)).ravel()
+    by = {}
+    for k, j in enumerate(m.mbon_rows):
+        by.setdefault(W.cell_types[j], []).append((int(m.mbon_sign[k]), int(j)))
+    print("type         sign  n   KCsyn    air    odor   delta  dPAM dPPL1", flush=True)
+    for t in sorted(by):
+        js = [j for _, j in by[t]]
+        print(f"{t:<12} {by[t][0][0]:+d}  {len(js):>2} {kc_in[js].mean():7.0f} {air[js].mean():6.2f} {ev[js].mean():7.2f} "
+              f"{ev[js].mean() - air[js].mean():+7.2f}  {np.mean([dp.get(j, 0) for j in js]):.2f}  "
+              f"{np.mean([dq.get(j, 0) for j in js]):.2f}", flush=True)
+
+    # 3. beta: naive pairs ----------------------------------------------------------
+    print(f"\n== 3. Naive expected PI, {m.params['test_trials']} flies/arm (A seed, B seed+1) ==", flush=True)
+    print("pair            dA mean  dB mean   diff  " + " ".join(f"b={b:<6}" for b in MB_BETAS), flush=True)
+    naive = {}
+    for a, b in NAIVE_PAIRS:
+        da = _test_drive(a, W, m, simulate, settings, SEED)
+        db = _test_drive(b, W, m, simulate, settings, SEED + 1)
+        naive[(a, b)] = (da, db)
+        print(f"{a + '/' + b:<15} {da.mean():8.2f} {db.mean():8.2f} {da.mean() - db.mean():+6.2f}  "
+              + _epi_row(da, db, MB_BETAS), flush=True)
+    passing = [b for b in MB_BETAS if all(abs(tmaze.expected_pi(da, db, b)) < 0.15 for da, db in naive.values())]
+    print(f"betas with all 5 naive |expected PI| < 0.15: {passing}", flush=True)
+
+    # 4. eta: appetitive, aversive, extinction, specificity -------------------------
+    print(f"\n== 4. Training: CS+ '{CS_PLUS}' vs CS- '{CS_MINUS}', 6 pairings (+6 extinction) ==", flush=True)
+    print("expected PI columns: beta = " + " ".join(f"{b:<8}" for b in MB_BETAS), flush=True)
+    for eta in MB_ETAS:
+        me = with_params(m, eta=eta)
+        res = {}
+        for preset in ("appetitive", "aversive", "extinction"):
+            cap: list = []
+            t = time.perf_counter()
+            out = run_protocol(ProtocolRequest(preset, CS_PLUS, CS_MINUS), W, me, {}, _capture(me, cap), settings)
+            res[preset] = (cap, out)
+            f = out["updated"].factors
+            print(f"eta {eta:<4} {preset:<10} CS+ {cap[0].mean():6.2f} CS- {cap[1].mean():6.2f} air {cap[2].mean():6.2f} "
+                  f"| vs CS-: {_epi_row(cap[0], cap[1], MB_BETAS)} | vs air: {_epi_row(cap[0], cap[2], MB_BETAS)} "
+                  f"| depressed {np.mean(f < 1):.4f} ({time.perf_counter() - t:.0f} s)", flush=True)
+        upd = res["appetitive"][1]["updated"]
+        tw = effective_weights(W, [upd], me)
+        d0 = _test_drive(CS_MINUS, W, me, simulate, settings, SEED)
+        d1 = _test_drive(CS_MINUS, tw, me, simulate, settings, SEED)
+        air_d = res["appetitive"][0][2]
+        print(f"eta {eta:<4} specificity '{CS_MINUS}' vs air, change in expected PI: "
+              + " ".join(f"{tmaze.expected_pi(d1, air_d, b) - tmaze.expected_pi(d0, air_d, b):+8.3f}"
+                         for b in MB_BETAS), flush=True)
+
+    # robustness: appetitive direction at other backgrounds (eta 0.5) ---------------
+    print("\n== Robustness: appetitive CS+ drive change at other backgrounds (eta 0.5) ==", flush=True)
+    for bg in ROBUST_BG:
+        mb = with_params(m, mbon_background_hz=float(bg), eta=0.5)
+        cap = []
+        run_protocol(ProtocolRequest("appetitive", CS_PLUS, CS_MINUS), W, mb, {}, _capture(mb, cap), settings)
+        d_naive = _test_drive(CS_PLUS, W, mb, simulate, settings, SEED)
+        print(f"bg {bg:>3}: CS+ drive naive {d_naive.mean():6.2f} -> trained {cap[0].mean():6.2f} "
+              f"({cap[0].mean() - d_naive.mean():+.2f}); vs CS- expected PI {_epi_row(cap[0], cap[1], MB_BETAS)}",
+              flush=True)
+
+    # 5. trial time -----------------------------------------------------------------
+    opto = _merge(background(m), odor_inputs(CS_PLUS, m), {int(r): m.params["dan_rate_hz"] for r in m.pam_rows})
+    t = time.perf_counter()
+    simulate(W, opto, one)
+    print(f"\none pairing trial: {time.perf_counter() - t:.2f} s", flush=True)
+    print(f"total {time.perf_counter() - t0:.0f} s", flush=True)
+
+
 if __name__ == "__main__":
-    main()
+    main_mb() if "--mb" in sys.argv[1:] else main()

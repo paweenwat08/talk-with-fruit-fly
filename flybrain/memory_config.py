@@ -37,13 +37,14 @@ PARAM_SPECS = {
     "beta": (float, *_POS),
     "test_trials": (int, *_POS),
     "trial_ms": (float, *_POS),
+    "mbon_background_hz": (float, lambda v: v >= 0, ">= 0"),
 }
 
 
 @dataclass
 class MemoryConfig:
     glomeruli: list  # sorted pool after exclusions
-    orn_rows: dict  # glomerulus -> np.ndarray of ORN rows
+    pn_rows: dict  # glomerulus -> np.ndarray of uniglomerular PN rows (odor input targets)
     kc_rows: np.ndarray
     mbon_rows: np.ndarray
     pam_rows: np.ndarray
@@ -103,13 +104,22 @@ def _rows_matching(types: list, pattern: str, name: str) -> np.ndarray:
     return rows
 
 
-def load_memory_config(path: Path, weights: Weights) -> MemoryConfig:
+def load_memory_config(path: Path, weights: Weights, receptor_types: list | None = None) -> MemoryConfig:
+    """Resolve config/memory.yaml against `weights`.
+
+    `receptor_types` are the cell types the glomerulus pool is built from (ORN_*
+    types) and exclusions are checked against (ORN_/HRN_/TRN_ types). It defaults
+    to `weights.cell_types`; pass the full neuron index's types when `weights` is
+    the memory-centre circuit, which keeps no receptor neurons. A pool glomerulus
+    with no uniglomerular PN in `weights` (pn_mapping) is dropped with a warning.
+    """
     with open(path, encoding="utf-8") as f:
         raw = yaml.safe_load(f)
     if not isinstance(raw, dict):
         raise ValueError("memory config must be a mapping")
     warnings: list[str] = []
     types = weights.cell_types
+    rtypes = types if receptor_types is None else receptor_types
 
     m = weights.matrix
     if not (isinstance(m, csr_matrix) and m.has_sorted_indices and m.has_canonical_format):
@@ -118,7 +128,7 @@ def load_memory_config(path: Path, weights: Weights) -> MemoryConfig:
     # --- glomerulus pool -------------------------------------------------------
     glom = _require(raw, "glomeruli", "")
     exclude = _require(glom, "exclude", "glomeruli", list)
-    receptor_glomeruli = {mt.group(2) for t in types if t and (mt := RECEPTOR_TYPE.match(t))}
+    receptor_glomeruli = {mt.group(2) for t in rtypes if t and (mt := RECEPTOR_TYPE.match(t))}
     excluded = set()
     for i, entry in enumerate(exclude):
         where = f"glomeruli.exclude[{i}]"
@@ -132,14 +142,32 @@ def load_memory_config(path: Path, weights: Weights) -> MemoryConfig:
                 "ORN_/HRN_/TRN_ type in the neuron index"
             )
         excluded.add(name)
-    orn_all: dict[str, list[int]] = {}
+    orn_glomeruli = {t[len(POOL_PREFIX):] for t in rtypes if t and t.startswith(POOL_PREFIX)}
+
+    # --- uniglomerular PNs: odor input targets --------------------------------
+    pn_map = _require(raw, "pn_mapping", "")
+    pn_pattern = _require(pn_map, "pattern", "pn_mapping", str)
+    aliases = pn_map.get("aliases") or {}
+    if not isinstance(aliases, dict):
+        raise ValueError("memory config 'pn_mapping.aliases' must be a mapping")
+    try:
+        pn_rx = re.compile(pn_pattern)
+    except re.error as e:
+        raise ValueError(f"memory config 'pn_mapping.pattern' is not a valid regex: {e}") from None
+    pn_by: dict[str, list[int]] = {}
     for i, t in enumerate(types):
-        if t and t.startswith(POOL_PREFIX):
-            orn_all.setdefault(t[len(POOL_PREFIX):], []).append(i)
-    glomeruli = sorted(g for g in orn_all if g not in excluded)
+        if t and (mt := pn_rx.match(t)):
+            pn_by.setdefault(mt.group(1), []).append(i)
+    pn_rows = {}
+    for g in sorted(orn_glomeruli - excluded):
+        rows = pn_by.get(g) or pn_by.get(aliases.get(g, g))
+        if rows:
+            pn_rows[g] = np.array(rows, dtype=np.int64)
+        else:
+            warnings.append(f"glomerulus {g} has no uniglomerular PN (pn_mapping); dropped from the pool")
+    glomeruli = sorted(pn_rows)
     if not glomeruli:
         raise ValueError("memory config 'glomeruli' leaves an empty pool")
-    orn_rows = {g: np.array(orn_all[g], dtype=np.int64) for g in glomeruli}
 
     # --- cell groups -----------------------------------------------------------
     patterns = _require(raw, "cell_types", "")
@@ -216,7 +244,7 @@ def load_memory_config(path: Path, weights: Weights) -> MemoryConfig:
 
     return MemoryConfig(
         glomeruli=glomeruli,
-        orn_rows=orn_rows,
+        pn_rows=pn_rows,
         kc_rows=kc_rows,
         mbon_rows=mbon_rows,
         pam_rows=pam_rows,
