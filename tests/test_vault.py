@@ -198,3 +198,75 @@ def test_summary(vault):
     run(vault)
     assert vault.summary() == [{"word": "tree", "valence": "approach", "pi_vs_air": 0.4,
                                 "memory_scale": 1.0, "glomeruli": ["DM1", "DM2", "VA1d"]}]
+
+
+def test_training_skipped_word_archives_old_files(vault):
+    run(vault)
+    np.savez(vault.root / "Memory/tree.npz", pre_root=np.array([1]), post_root=np.array([2]),
+             factor=np.array([0.5]))
+    run(vault)
+    assert any("archived" in w and "tree" in w for w in vault.warnings)
+    assert list((vault.root / "Archive").glob("*/tree.npz"))
+    assert "tree" in Vault(vault.root, vault.mcfg).sync()
+    # malformed note
+    (vault.root / "Words/tree.md").write_text("junk", encoding="utf-8")
+    run(vault)
+    assert list((vault.root / "Archive").glob("*/tree.md"))
+    assert Vault(vault.root, vault.mcfg).sync()["tree"].scale == 1.0
+
+
+def test_concurrent_scale_edit_kept(vault):
+    run(vault)
+    vault.sync()
+    _edit(vault, lambda d: d.update(memory_scale=0.3))
+    run(vault)
+    assert fm_of(vault.root / "Words/tree.md")["memory_scale"] == 0.3
+
+
+def test_bom_note_parsed(vault):
+    run(vault)
+    p = vault.root / "Words/tree.md"
+    p.write_bytes(b"\xef\xbb\xbf" + p.read_bytes())
+    assert "tree" in vault.sync() and vault.warnings == []
+
+
+def test_unquoted_dates_no_spurious_warning(vault):
+    run(vault)
+    p = vault.root / "Words/tree.md"
+    text = p.read_text(encoding="utf-8")
+    import re
+    p.write_text(re.sub(r"'(\d{4}-\d\d-\d\dT[\d:]+)'", r"\1", text), encoding="utf-8")
+    t = time.time() + 5
+    os.utime(p, (t, t))
+    assert "tree" in vault.sync() and vault.warnings == []
+
+
+def test_archive_failure_warns_not_aborts(vault, monkeypatch):
+    run(vault)
+    run(vault, "fern")
+    (vault.root / "Words/tree.md").unlink()
+
+    def boom(*a, **k):
+        raise OSError("locked")
+
+    monkeypatch.setattr(os, "replace", boom)
+    mem = vault.sync()
+    assert "fern" in mem and any("could not be archived" in w for w in vault.warnings)
+
+
+def test_case_rename_does_not_archive(vault):
+    run(vault)
+    p = vault.root / "Words/tree.md"
+    p.rename(vault.root / "Words/Tree.md")
+    vault.sync()
+    assert (vault.root / "Memory/tree.npz").exists() and not (vault.root / "Archive").exists()
+
+
+def test_missing_scale_filled_on_write(vault):
+    run(vault)
+    _edit(vault, lambda d: d.pop("memory_scale"))
+    vault.sync()
+    run(vault, "fern")
+    assert fm_of(vault.root / "Words/tree.md")["memory_scale"] == 1.0
+    vault.sync()
+    assert vault.warnings == []

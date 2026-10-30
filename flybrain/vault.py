@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 import tempfile
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import numpy as np
@@ -45,6 +45,17 @@ def _plain(x):
     return x
 
 
+def _norm(x):
+    """Comparable form of a frontmatter value (Obsidian may rewrite dates as date objects)."""
+    if isinstance(x, (datetime, date)):
+        return x.isoformat(timespec="seconds") if isinstance(x, datetime) else x.isoformat()
+    if isinstance(x, dict):
+        return {str(k): _norm(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_norm(v) for v in x]
+    return x
+
+
 def _valence(pi_vs_air: float) -> str:
     return "approach" if pi_vs_air > 0.1 else "avoid" if pi_vs_air < -0.1 else "neutral"
 
@@ -56,6 +67,8 @@ def _atomic(path: Path, write) -> None:
     try:
         with os.fdopen(fd, "wb") as f:
             write(f)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, path)
     except BaseException:
         try:
@@ -159,12 +172,12 @@ class Vault:
             factors[i] = f
         return meta, factors
 
-    def _parse(self, stem: str) -> dict:
+    def _parse(self, stem: str, zstem: str) -> dict:
         """Parse one word (note + npz) into an entry; entry['error'] is set when it must be skipped."""
-        note, npz = self._words_dir / f"{stem}.md", self._mem_dir / f"{stem}.npz"
+        note, npz = self._words_dir / f"{stem}.md", self._mem_dir / f"{zstem}.npz"
         warns: list[str] = []
         try:
-            with open(note, encoding="utf-8") as f:
+            with open(note, encoding="utf-8-sig") as f:
                 fm, body = _split_note(f.read())
         except (OSError, UnicodeDecodeError, ValueError) as e:
             return {"error": f"Words/{stem}.md skipped: malformed note ({e})", "warns": warns}
@@ -179,13 +192,14 @@ class Vault:
             return {"error": f"Words/{stem}.md skipped: malformed note (no word)", "warns": warns}
         restore = False
         for k in APP_FIELDS:
-            if fm.get(k) != meta.get(k):
+            if _norm(fm.get(k)) != _norm(meta.get(k)):
                 restore = True
                 warns.append(f"Words/{stem}.md: app-written field '{k}' was edited; "
                              "it will be restored on the next write")
         scale, raw = 1.0, fm.get("memory_scale")
         if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
             warns.append(f"Words/{stem}.md: memory_scale {raw!r} is not a number; using 1.0")
+            restore = restore or raw is None  # a missing value is filled in on the next write
         else:
             scale = min(1.0, max(0.0, float(raw)))
             if scale != raw:
@@ -195,31 +209,36 @@ class Vault:
 
     def sync(self) -> dict[str, WordMemory]:
         self.warnings = []
-        notes = {p.stem for p in self._words_dir.glob("*.md")} if self._words_dir.is_dir() else set()
-        npzs = {p.stem for p in self._mem_dir.glob("*.npz")} if self._mem_dir.is_dir() else set()
-        for stem in sorted(npzs - notes):  # note deleted: forget the word, keep the file
-            os.replace(self._mem_dir / f"{stem}.npz", self._archive_dir() / f"{stem}.npz")
-            self._cache.pop(stem, None)
+        notes = {p.stem.casefold(): p.stem for p in self._words_dir.glob("*.md")} if self._words_dir.is_dir() else {}
+        npzs = {p.stem.casefold(): p.stem for p in self._mem_dir.glob("*.npz")} if self._mem_dir.is_dir() else {}
+        for key in sorted(set(npzs) - set(notes)):  # note deleted: forget the word, keep the file
+            stem = npzs[key]
+            try:
+                os.replace(self._mem_dir / f"{stem}.npz", self._archive_dir() / f"{stem}.npz")
+            except OSError as e:
+                self.warnings.append(f"Memory/{stem}.npz could not be archived: {e}")
+            self._cache.pop(key, None)
         self._words, memories = {}, {}
-        for stem in sorted(notes & npzs):
-            sig = (_sig(self._words_dir / f"{stem}.md"), _sig(self._mem_dir / f"{stem}.npz"))
-            hit = self._cache.get(stem)
+        for key in sorted(set(notes) & set(npzs)):
+            stem, zstem = notes[key], npzs[key]
+            sig = (_sig(self._words_dir / f"{stem}.md"), _sig(self._mem_dir / f"{zstem}.npz"))
+            hit = self._cache.get(key)
             if hit is None or hit["sig"] != sig:
-                hit = {"sig": sig, "entry": self._parse(stem)}
-                self._cache[stem] = hit
+                hit = {"sig": sig, "entry": self._parse(stem, zstem)}
+                self._cache[key] = hit
             e = hit["entry"]
             self.warnings += e["warns"]
             if e["error"]:
                 self.warnings.append(e["error"])
                 continue
-            (self._pending.add if e["restore"] else self._pending.discard)(stem)
-            self._words[stem] = e
+            (self._pending.add if e["restore"] else self._pending.discard)(key)
+            self._words[key] = e
             word = e["meta"]["word"]
             memories[word] = WordMemory(word, e["factors"].copy(), e["scale"])
-        for stem in sorted(notes - npzs):
-            self.warnings.append(f"Words/{stem}.md skipped: no memory file Memory/{stem}.npz")
-        for stem in set(self._cache) - notes - npzs:
-            del self._cache[stem]
+        for key in sorted(set(notes) - set(npzs)):
+            self.warnings.append(f"Words/{notes[key]}.md skipped: no memory file Memory/{notes[key]}.npz")
+        for key in set(self._cache) - set(notes) - set(npzs):
+            del self._cache[key]
         return memories
 
     # ----- writing -------------------------------------------------------------------------
@@ -232,9 +251,9 @@ class Vault:
             np.savez(f, pre_root=key[idx, 0], post_root=key[idx, 1],
                      factor=np.asarray(factors, dtype=np.float64)[idx], meta=np.array(meta_json))
 
-        _atomic(self._mem_dir / f"{stem}.npz", w)
         fm = {**{k: meta[k] for k in APP_FIELDS}, "memory_scale": float(scale)}
         _atomic_text(self._words_dir / f"{stem}.md", _note_text(fm, body))
+        _atomic(self._mem_dir / f"{stem}.npz", w)
 
     @staticmethod
     def _default_body(word: str) -> str:
@@ -247,6 +266,7 @@ class Vault:
         """Write the word's memory + note, the experiment note and Fly.md. `updated` may be None."""
         memories = self.sync()
         now = datetime.now()
+        extra: list[str] = []
         params = _plain(result.get("params", {}))
         cs, other = request.cs_plus, request.cs_minus
         name = (f"{now.strftime('%Y-%m-%d %H%M')} {request.preset.capitalize()} — "
@@ -256,7 +276,7 @@ class Vault:
             k += 1
             exp_path = self._exp_dir / f"{name} ({k}).md"
 
-        have = set(memories) | ({updated.word} if updated is not None else set())
+        have = set(memories) | ({normalize_word(updated.word)} if updated is not None else set())
         links = [f"[[{self.slug(w)}|{w}]]" for w in (cs, other) if w and w in have]
         fm = {
             "protocol": request.preset, "words": {"cs_plus": cs, "cs_minus": other},
@@ -284,7 +304,14 @@ class Vault:
         if updated is not None:
             word = normalize_word(updated.word)
             stem = self.slug(word)
-            old = self._words.get(stem)
+            old = self._words.get(stem.casefold())
+            leftovers = [p for p in (self._words_dir / f"{stem}.md", self._mem_dir / f"{stem}.npz")
+                         if old is None and p.exists()]
+            if leftovers:  # skipped by sync (bad note/npz): archive, never overwrite
+                dest = self._archive_dir()
+                for p in leftovers:
+                    os.replace(p, dest / p.name)
+                extra.append(f"previous memory of '{word}' archived")
             old_meta = old["meta"] if old else None
             pair = dict(old_meta["pairings"]) if old_meta else {"reward": 0, "punishment": 0, "extinction": 0}
             if params.get("signal") in ("reward", "punishment"):
@@ -302,15 +329,16 @@ class Vault:
             body_w = old["body"] if old else self._default_body(word)
             if f"[[{exp_path.stem}]]" not in body_w:
                 body_w = body_w.rstrip("\n") + f"\n- [[{exp_path.stem}]]\n"
-            scale = min(1.0, max(0.0, float(updated.scale)))
+            scale = old["scale"] if old else min(1.0, max(0.0, float(updated.scale)))
             self._write_word(stem, meta, scale, np.asarray(updated.factors, dtype=np.float64), body_w)
-            self._pending.discard(stem)
-        for stem in sorted(self._pending):  # restore user-edited app fields on the other words
-            e = self._words.get(stem)
+            self._pending.discard(stem.casefold())
+        for key in sorted(self._pending):  # restore user-edited app fields on the other words
+            e = self._words.get(key)
             if e is not None:
-                self._write_word(stem, e["meta"], e["scale"], e["factors"], e["body"])
+                self._write_word(self.slug(e["meta"]["word"]), e["meta"], e["scale"], e["factors"], e["body"])
         self._pending.clear()
         self._write_fly()
+        self.warnings += extra
         return exp_path
 
     def summary(self) -> list[dict]:
