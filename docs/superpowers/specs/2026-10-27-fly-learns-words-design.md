@@ -1,7 +1,7 @@
 # The Fly Learns Words — Design
 
 - **Date:** 2026-10-27
-- **Status:** Approved in brainstorming; awaiting spec review
+- **Status:** Approved; **amended 2026-10-30, see §14** (memory-centre circuit), which overrides earlier sections where they conflict
 - **Builds on:** `docs/superpowers/specs/2026-10-27-talk-with-fruit-fly-design.md` (the existing chat app)
 - **Data:** FlyWire FAFB v783 (CC BY-NC 4.0), already processed in `data/processed/`
 
@@ -263,3 +263,31 @@ The body contains plain text plus `[[links]]` to its experiments and `[[Fly]]`.
 - Hige, T. et al. "Heterosynaptic plasticity underlies aversive olfactory learning in Drosophila." *Neuron* (2015). Dopamine-induced KC→MBON depression.
 - Tully, T. & Quinn, W. G. "Classical conditioning and retention in normal and mutant Drosophila melanogaster." *J Comp Physiol A* (1985). The T-maze preference index.
 - Dorkenwald, S. et al. "Neuronal wiring diagram of an adult brain." *Nature* (2024). The FlyWire connectome.
+
+## 14. Amendment (2026-10-30): the Lab fly is the connectome's memory centre
+
+### Why
+The validation gate (§11) stopped on the whole-brain model, and three read-only probes found the cause.
+- **Whole brain:** any odor, even when driven straight into projection neurons, spreads to about 96% of antennal-lobe glomeruli at about 170 Hz. As a result, every word activates the same 44–50% of Kenyon cells (Jaccard 0.89–0.97), and training one word changes unrelated words almost equally.
+- **KC→KC recurrence ruled out:** removing it did not help.
+- **Memory-centre sub-circuit:** extracting the mushroom-body circuit with its connectome wiring unchanged gives a sparse, word-specific code (6–9% of KCs, Jaccard 0.006–0.03) and trials of about 0.7 s.
+- **Remaining gap:** MBONs were silent, so learning had nothing to depress.
+
+The user chose this direction in chat on 2026-10-30. The probe numbers are recorded in the implementation report.
+
+### Changes (these override §1–§11 where they conflict)
+1. **Circuit.** Lab and learning simulations run on a **sub-circuit**, not the whole brain:
+   - **Neurons kept:** all projection neurons that synapse onto KCs (uniglomerular and others), all KCs, all MBONs, APL, DPM, PAM and PPL1.
+   - **Synapses:** every synapse among these neurons is kept exactly as in v783 (signs and counts); all others are dropped.
+   - **Engine:** the same `brain.simulate` runs on it unchanged.
+   - **Chat:** chat simulations still use the whole brain.
+   - **Labelling:** the UI and every experiment note say "memory centre (mushroom body) of the connectome, with the antennal lobe bypassed".
+2. **Word → odor.** A word drives the **uniglomerular projection neurons** of its 3 glomeruli, not the ORNs. The pool, the exclusions and `odor_code` are unchanged. `odor_rate_hz` is calibrated so a word activates 5–10% of KCs; the probe found about 400 Hz.
+3. **MBON spontaneous activity.** Every Lab simulation gives all MBONs a background Poisson input at `mbon_background_hz`. This stands in for their inputs from outside the memory centre, and it is calibrated so naive MBONs fire at a realistic spontaneous rate. The target range and its source are recorded in `memory.yaml`; if no source is found, it is labelled an assumption. It is one documented parameter, never tuned per test.
+4. **T-maze size.** `test_trials` is 100 flies (real T-maze groups are about 100). The page shows the sampled PI ± SE.
+5. **Gate uses expected PI.** Validation checks use the **expected PI**: the mean over flies of `2·sigmoid(β·Δdrive) − 1`, which is deterministic. Thresholds are unchanged: naive |PI| < 0.15, appetitive > +0.2, aversive < −0.2, extinction lowers |PI|, specificity < 0.1, KC 5–10%. One training trial must take < 5 s.
+6. **Natural mode.** Sugar barely drives PAM in this connectome (6.6 Hz vs 6.4 Hz for odor alone). This is reported honestly through the existing weak-dopamine flag, with no change.
+
+### Still binding
+- The learning rule (§5), per-word memory, the vault (§8), the Lab page and API (§9) and the error handling (§10) are unchanged.
+- The rule that gate assertions are never loosened stands. If learning fails the published directions in this circuit, work stops and the findings are recorded.
