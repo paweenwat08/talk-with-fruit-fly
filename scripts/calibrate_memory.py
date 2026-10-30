@@ -11,6 +11,7 @@ All runs use fixed seeds (SEED below), so the output is deterministic.
 
     .venv/Scripts/python scripts/calibrate_memory.py          # whole brain (Task 5 probe)
     .venv/Scripts/python scripts/calibrate_memory.py --mb     # memory-centre circuit (spec §14)
+    .venv/Scripts/python scripts/calibrate_memory.py --rate   # rate model (spec §16), naive flies only
 
 --mb mode chooses, in order (task-5b brief): odor_rate_hz (lowest giving 5-10% active
 KCs for all 5 words), mbon_background_hz (naive MBON mean rate, no odor, inside
@@ -319,5 +320,172 @@ def main_mb() -> None:
     print(f"total {time.perf_counter() - t0:.0f} s", flush=True)
 
 
+# --- rate model (spec §16), naive flies only ----------------------------------------
+# Pre-registered order (task R2 brief): theta/g_APL, b_hz, w0, noise_sd (fixed), beta.
+# No training call (run_protocol, learn, extinguish) is made in this mode.
+RATE_G = [0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0]
+RATE_THETA = [round(0.005 * i, 3) for i in range(0, 161)]  # 0 .. 0.8 (theta >= 0)
+RATE_NOISE_SD = 0.1
+RATE_B_TARGET_HZ = 12.0
+KC_LO, KC_HI = 0.05, 0.10
+
+
+def main_rate() -> None:
+    from flybrain.protocol import test_preference
+    from flybrain.rate_mb import kc_fixed_point, load_rate_params, rate_base, rate_simulator
+
+    t0 = time.perf_counter()
+    full = load_weights(WEIGHTS, INDEX)
+    W = build_mb_circuit(full, MEMORY)
+    mcfg = load_memory_config(MEMORY, W, receptor_types=full.cell_types)
+    rp0 = dataclasses.replace(load_rate_params(MEMORY), noise_sd=RATE_NOISE_SD)
+    settings = SimSettings(seed=SEED, deadline_s=3600.0)
+    one = dataclasses.replace(settings, trials=1, sim_ms=float(mcfg.params["trial_ms"]))
+    thr = mcfg.params["kc_threshold_hz"]
+    print(f"rate model, MB circuit {W.matrix.shape[0]} neurons; KCs {len(mcfg.kc_rows)}; MBONs "
+          f"{len(mcfg.mbon_rows)}; KC->MBON synapses {len(mcfg.syn_pos)}; seed {SEED}; noise_sd "
+          f"{RATE_NOISE_SD}; KC active = mean KC Hz >= {thr:g} (r >= {thr / rp0.kc_scale_hz:g}); "
+          f"loaded in {time.perf_counter() - t0:.1f} s", flush=True)
+
+    def inputs(word):
+        return _merge(background(mcfg), {} if word is None else odor_inputs(word, mcfg))
+
+    # 1. theta, g_APL -------------------------------------------------------------------
+    # h per word, exactly as the gate's KC check draws it (1 trial, seed 0): with theta 0
+    # and g 0 the simulator returns r_KC = h, so KC Hz / kc_scale_hz = h.
+    raw = rate_simulator(mcfg, dataclasses.replace(rp0, theta=0.0, g_apl=0.0))
+    Wb = rate_base(W, mcfg, rp0.w0)
+    h = {w: raw(Wb, inputs(w), one).trial_hz[mcfg.kc_rows, 0].astype(np.float64) / rp0.kc_scale_hz
+         for w in KC_WORDS}
+    for w in KC_WORDS:
+        print(f"h[{w}]: KCs with h > 0 {np.mean(h[w] > 0):.4f}; max {h[w].max():.3f}; "
+              f"p90/p95/p99 of h>0: {np.percentile(h[w][h[w] > 0], [90, 95, 99]).round(3)}", flush=True)
+
+    def fracs(theta, g):
+        rp = dataclasses.replace(rp0, theta=theta, g_apl=g)
+        return [float(np.mean(kc_fixed_point(h[w][None, :], rp)[0] * rp.kc_scale_hz >= thr)) for w in KC_WORDS]
+
+    print(f"\n== 1. theta x g_APL: KC active fraction, 5 words; passing = all in [{KC_LO}, {KC_HI}] ==",
+          flush=True)
+    chosen = None
+    for g in RATE_G:
+        passing = []
+        for th in RATE_THETA:
+            f = fracs(th, g)
+            if all(KC_LO <= x <= KC_HI for x in f):
+                passing.append((th, f))
+        if passing:
+            lo_t, hi_t = passing[0][0], passing[-1][0]
+            print(f"g_APL {g:<5}: passing theta {lo_t:.3f}-{hi_t:.3f} ({len(passing)} grid values)", flush=True)
+            for th, f in passing:
+                print(f"    theta {th:.3f}: " + " ".join(f"{x:.4f}" for x in f), flush=True)
+            if chosen is None:
+                # within the lowest passing g_APL: theta minimising the worst distance to 7.5%
+                th, f = min(passing, key=lambda p: max(abs(x - 0.075) for x in p[1]))
+                chosen = (th, g, f)
+        else:
+            near = min(RATE_THETA, key=lambda t: sum(max(0, KC_LO - x) + max(0, x - KC_HI) for x in fracs(t, g)))
+            print(f"g_APL {g:<5}: no theta passes; closest theta {near:.3f}: "
+                  + " ".join(f"{x:.4f}" for x in fracs(near, g)), flush=True)
+    if chosen is None:
+        print("STOP: no (theta, g_APL) gives 5-10% active KCs for all 5 words", flush=True)
+        return
+    theta, g_apl, f = chosen
+    print(f"chosen g_APL = {g_apl} (lowest passing), theta = {theta:.3f} (min worst |f - 0.075|): "
+          + " ".join(f"{x:.4f}" for x in f), flush=True)
+    rp = dataclasses.replace(rp0, theta=theta, g_apl=g_apl, b_hz=RATE_B_TARGET_HZ)
+    sim = rate_simulator(mcfg, rp)
+    check = [float(np.mean(sim(Wb, inputs(w), one).mean_hz[mcfg.kc_rows] >= thr)) for w in KC_WORDS]
+    print(f"re-check through rate_simulator (gate's draw): " + " ".join(f"{x:.4f}" for x in check), flush=True)
+    act = {w: sim(Wb, inputs(w), one).mean_hz[mcfg.kc_rows] >= thr for w in KC_WORDS}
+    jac = [np.sum(act[a] & act[b]) / max(1, np.sum(act[a] | act[b]))
+           for i, a in enumerate(KC_WORDS) for b in KC_WORDS[i + 1:]]
+    print(f"Jaccard of active KC sets: {min(jac):.3f}-{max(jac):.3f}", flush=True)
+
+    # 2. b_hz -----------------------------------------------------------------------------
+    print(f"\n== 2. b_hz: naive MBON mean, no odor, {mcfg.params['test_trials']} flies ==", flush=True)
+    flies = dataclasses.replace(settings, trials=int(mcfg.params["test_trials"]), sim_ms=float(mcfg.params["trial_ms"]))
+    air = sim(Wb, inputs(None), flies)
+    print(f"b_hz {rp.b_hz}: MBON mean {air.mean_hz[mcfg.mbon_rows].mean():.3f} Hz (min "
+          f"{air.mean_hz[mcfg.mbon_rows].min():.3f}, max {air.mean_hz[mcfg.mbon_rows].max():.3f}); "
+          f"KC active with no odor {np.mean(air.mean_hz[mcfg.kc_rows] >= thr):.4f}", flush=True)
+    b0 = float(air.mean_hz[mcfg.mbon_rows].mean())
+
+    # 3. w0 -------------------------------------------------------------------------------
+    # The odor-evoked MBON increase is linear in w0 (all terms >= 0, so the max(0, .) never
+    # binds): measure it at w0 = 1, then sweep a grid around 50%.
+    unit = np.mean([sim(rate_base(W, mcfg, 1.0), inputs(w), flies).mean_hz[mcfg.mbon_rows].mean() - b0
+                    for w in KC_WORDS])
+    w_star = 0.5 * b0 / unit
+    print(f"\n== 3. w0: mean MBON rise over b (all MBON rows, mean of 5 words, {flies.trials} flies, seed 0) ==",
+          flush=True)
+    print(f"rise at w0 = 1: {unit:.4f} Hz; 50% at w0 = {w_star:.4f}", flush=True)
+    grid = sorted({float(f"{w_star * k:.3g}") for k in (0.8, 0.9, 1.0, 1.1, 1.2)} | {float(f"{w_star:.3g}")})
+    rises = {}
+    for w0 in grid:
+        Wt = rate_base(W, mcfg, w0)
+        per = [sim(Wt, inputs(w), flies).mean_hz[mcfg.mbon_rows].mean() / b0 - 1 for w in KC_WORDS]
+        rises[w0] = float(np.mean(per))
+        print(f"w0 {w0:<8g}: rise {100 * rises[w0]:6.2f}% (per word " + " ".join(f"{100 * x:.1f}" for x in per)
+              + ")", flush=True)
+    inside = [w for w in grid if 0.40 <= rises[w] <= 0.60]
+    w0 = min(inside, key=lambda w: abs(rises[w] - 0.5))
+    print(f"chosen w0 = {w0:g} (rise {100 * rises[w0]:.2f}%, nearest 50%)", flush=True)
+    rp = dataclasses.replace(rp, w0=w0)
+    sim = rate_simulator(mcfg, rp)
+    Wb = rate_base(W, mcfg, w0)
+
+    # 4. noise_sd fixed ---------------------------------------------------------------------
+    print(f"\n== 4. noise_sd = {rp.noise_sd} (fixed, spec §16) ==", flush=True)
+
+    # 5. beta -------------------------------------------------------------------------------
+    print("\n== 5. beta: naive expected PI on the gate's 5 pairs (test_preference, arm_seeds on seed 0) ==",
+          flush=True)
+    drives = {}
+
+    def keep(w, inp, s):
+        out = sim(w, inp, s)
+        drives.setdefault("cur", []).append(tmaze.drive(out.trial_hz, mcfg))
+        return out
+
+    for a, b in NAIVE_PAIRS:
+        drives["cur"] = []
+        res = test_preference(a, b, Wb, mcfg, {}, keep, settings)
+        da, db = drives["cur"]
+        drives[(a, b)] = (da, db)
+        print(f"{a + '/' + b:<12} V_A {da.mean():9.3f} V_B {db.mean():9.3f} dV {da.mean() - db.mean():+8.3f} "
+              f"(sd {np.std(da - db, ddof=1):.3f}); expected PI at params.beta {res['expected_pi']:+.4f}", flush=True)
+    pairs = [drives[p] for p in NAIVE_PAIRS]
+
+    def worst(beta):
+        return max(abs(tmaze.expected_pi(da, db, beta)) for da, db in pairs)
+
+    betas = np.logspace(-4, 2, 601)
+    ok = [b for b in betas if worst(b) < 0.15]
+    print("beta     worst naive |expected PI|", flush=True)
+    for b in (1e-3, 3e-3, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0):
+        print(f"{b:<8g} {worst(b):.4f}", flush=True)
+    if not ok:
+        print("STOP: no beta passes", flush=True)
+        return
+    # refine above the largest passing grid value, then round down to 3 significant figures
+    lo = max(ok)
+    hi = lo * 10 ** 0.01
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if worst(mid) < 0.15 else (lo, mid)
+    e = int(np.floor(np.log10(lo))) - 2
+    beta = np.floor(lo / 10 ** e) * 10 ** e
+    beta = float(f"{beta:.3g}")
+    monotone = all(worst(b) < 0.15 for b in betas if b <= beta)
+    print(f"largest passing beta {lo:.6g} -> beta = {beta:g} (3 s.f., rounded down); all smaller grid betas "
+          f"pass: {monotone}", flush=True)
+    for (a, b), (da, db) in zip(NAIVE_PAIRS, pairs):
+        print(f"  {a + '/' + b:<12} expected PI {tmaze.expected_pi(da, db, beta):+.4f}", flush=True)
+    print(f"\nRESULT rate: theta {theta} g_apl {g_apl} b_hz {rp.b_hz} w0 {w0:g} noise_sd {rp.noise_sd}; "
+          f"params.beta {beta:g}; total {time.perf_counter() - t0:.0f} s", flush=True)
+
+
 if __name__ == "__main__":
-    main_mb() if "--mb" in sys.argv[1:] else main()
+    args = sys.argv[1:]
+    main_rate() if "--rate" in args else main_mb() if "--mb" in args else main()

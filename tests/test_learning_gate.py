@@ -1,5 +1,6 @@
-"""Scientific validation gate (spec §11 as amended by §14), on the memory centre
-(mushroom body) of the connectome with the antennal lobe bypassed.
+"""Scientific validation gate (spec §11 as amended by §14), on the connectome-wired rate
+model of the fly's memory centre (spec §16): wiring from FlyWire v783, starting KC->MBON
+strengths equal (rate.w0), firing-rate dynamics (flybrain.rate_mb), not spikes.
 
 Thresholds are the spec's and are never loosened. Checks use the deterministic
 expected PI (§14.5); the sampled 100-fly PI +- SE is printed beside it.
@@ -12,20 +13,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from flybrain.brain import simulate
-from flybrain.channels import load_config
 from flybrain.mb_circuit import build_mb_circuit
 from flybrain.memory_config import load_memory_config
 from flybrain.models import SimSettings
 from flybrain.odor import odor_code, odor_inputs
 from flybrain.protocol import ProtocolRequest, _merge, background, run_protocol
 from flybrain.protocol import test_preference as tpref
+from flybrain.rate_mb import load_rate_params, rate_base, rate_simulator
 
 ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS = ROOT / "data" / "processed" / "brain_weights.npz"
 INDEX = ROOT / "data" / "processed" / "neuron_index.parquet"
 MEMORY = ROOT / "config" / "memory.yaml"
-CHANNELS = ROOT / "config" / "channels.yaml"
 
 SEED = 0  # every simulation below uses this seed scheme (protocol: seed + trial index)
 KC_WORDS = ["treat", "apple", "danger", "water", "music"]
@@ -44,9 +43,11 @@ def lab():
     from flybrain.weights import load_weights
 
     full = load_weights(WEIGHTS, INDEX)
-    w = build_mb_circuit(full, MEMORY)
-    mcfg = load_memory_config(MEMORY, w, receptor_types=full.cell_types)
-    return {"w": w, "mcfg": mcfg, "full": full, "settings": SimSettings(seed=SEED, deadline_s=3600.0), "cache": {}}
+    mb = build_mb_circuit(full, MEMORY)
+    mcfg = load_memory_config(MEMORY, mb, receptor_types=full.cell_types)
+    rp = load_rate_params(MEMORY)
+    return {"w": rate_base(mb, mcfg, rp.w0), "mcfg": mcfg, "sim": rate_simulator(mcfg, rp),
+            "settings": SimSettings(seed=SEED, deadline_s=3600.0), "cache": {}}
 
 
 def _show(tag, res):
@@ -57,12 +58,12 @@ def _show(tag, res):
 def _train(lab, preset):
     if preset not in lab["cache"]:
         req = ProtocolRequest(preset, CS_PLUS, CS_MINUS)
-        lab["cache"][preset] = run_protocol(req, lab["w"], lab["mcfg"], {}, simulate, lab["settings"])
+        lab["cache"][preset] = run_protocol(req, lab["w"], lab["mcfg"], {}, lab["sim"], lab["settings"])
     return lab["cache"][preset]
 
 
 def test_kc_sparse(lab):
-    w, m = lab["w"], lab["mcfg"]
+    w, m, simulate = lab["w"], lab["mcfg"], lab["sim"]
     one = dataclasses.replace(lab["settings"], trials=1, sim_ms=float(m.params["trial_ms"]))
     fracs = {}
     for word in KC_WORDS:
@@ -75,7 +76,7 @@ def test_kc_sparse(lab):
 def test_naive_indifferent(lab):
     pis = {}
     for a, b in NAIVE_PAIRS:
-        res = tpref(a, b, lab["w"], lab["mcfg"], {}, simulate, lab["settings"])
+        res = tpref(a, b, lab["w"], lab["mcfg"], {}, lab["sim"], lab["settings"])
         _show(f"naive {a}/{b}", res)
         pis[(a, b)] = res["expected_pi"]
     assert all(abs(p) < 0.15 for p in pis.values()), pis
@@ -104,7 +105,7 @@ def test_extinction_reduces(lab):
 
 
 def test_specificity(lab):
-    w, m, s = lab["w"], lab["mcfg"], lab["settings"]
+    w, m, s, simulate = lab["w"], lab["mcfg"], lab["settings"], lab["sim"]
     assert not set(odor_code(UNRELATED, m.glomeruli)) & set(odor_code(CS_PLUS, m.glomeruli))
     trained = _train(lab, "appetitive")["updated"]
     before = tpref(UNRELATED, None, w, m, {}, simulate, s)
@@ -117,27 +118,12 @@ def test_specificity(lab):
 
 
 def test_natural_mode_reports(lab):
-    """Informational (spec §14.6): DAN rates in natural mode; never asserts."""
-    w, m, s = lab["w"], lab["mcfg"], lab["settings"]
-    channels = load_config(CHANNELS, w.index_of)
-    for signal in ("reward", "punishment"):
-        cid = m.natural[signal]
-        if cid in channels.disabled:
-            print(f"\nnatural {signal}: channel '{cid}' is disabled in the MB circuit "
-                  f"({channels.disabled[cid]})", flush=True)
-            continue
-        preset = "appetitive" if signal == "reward" else "aversive"
-        out = run_protocol(ProtocolRequest(preset, CS_PLUS, None, mode="natural", pairings=1), w, m, {},
-                           simulate, s, channels_cfg=channels)
-        print(f"\nnatural {signal}: DAN {out['trials'][0]['dan_hz']:.1f} Hz flags {out['result']['flags']}", flush=True)
-    one = dataclasses.replace(s, trials=1, sim_ms=float(m.params["trial_ms"]))
-    r = simulate(w, _merge(background(m), odor_inputs(CS_PLUS, m)), one).mean_hz
-    print(f"odor alone in the MB circuit: PAM {r[m.pam_rows].mean():.1f} Hz, PPL1 {r[m.ppl1_rows].mean():.1f} Hz "
-          f"(dan_min_hz {m.params['dan_min_hz']})", flush=True)
+    """Informational in the spiking model (spec §14.6); the rate model has no natural mode."""
+    pytest.skip("natural mode unavailable in rate model (spec §16)")
 
 
 def test_trial_speed(lab):
-    w, m, s = lab["w"], lab["mcfg"], lab["settings"]
+    w, m, s, simulate = lab["w"], lab["mcfg"], lab["settings"], lab["sim"]
     one = dataclasses.replace(s, trials=1, sim_ms=float(m.params["trial_ms"]))
     inputs = _merge(background(m), odor_inputs(CS_PLUS, m), {int(r): m.params["dan_rate_hz"] for r in m.pam_rows})
     t = time.perf_counter()

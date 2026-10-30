@@ -210,7 +210,9 @@ params:
   eta: 0.5
   epsilon: 0.2
   floor: 0.05
-  beta: 0.00123  # 2026-10-30 Task 5c, naive-only calibration (see comment above)
+  # 2026-10-30 Task R2 (rate model, spec §16): was 0.00123 (Task 5c, spiking model).
+  # Naive-only calibration, see the `rate:` block comment.
+  beta: 0.00492
   test_trials: 100
   trial_ms: 1000
   mbon_background_hz: 12
@@ -222,8 +224,23 @@ params:
 
 # ---------------------------------------------------------------------------
 # Rate model of the memory centre (spec §16, flybrain/rate_mb.py; Lab runs only).
-# PLACEHOLDER values (Task R1): Task R2 calibrates theta, g_apl, b_hz and w0 on
-# untrained flies only (pre-registered, spec §16); noise_sd is fixed at 0.1.
+# Calibration 2026-10-30 (Task R2), PRE-REGISTERED, untrained flies only: no training run
+# before these values were committed. `scripts/calibrate_memory.py --rate`, MB circuit,
+# 5 gate words (treat apple danger water music), seed 0, the gate's draws.
+#  1. theta x g_APL (theta 0-0.8 step 0.005; g 0/0.25/0.5/1/2/4/8/16): all 5 words in
+#     5-10% active KCs (mean KC Hz >= kc_threshold_hz) first at g_APL 0.5, only at theta 0.26
+#     (g 0 and 0.25: no theta passes; g 1: 0.255; 2: 0.240-0.250; 4: 0.210-0.235;
+#     8: 0.150-0.215; 16: 0.030-0.170). Chosen: lowest g_APL 0.5, theta 0.26 ->
+#     fractions 0.0572 0.0518 0.0977 0.0500 0.0717; Jaccard 0.009-0.034.
+#  2. b_hz 12: naive MBON mean with no odor = 12.000 Hz (no KC active without odor);
+#     measured resting rate ~12 Hz (Hafez et al. 2023).
+#  3. w0: rise of the mean MBON rate (all 96 rows) over b, mean of the 5 words, 100 flies:
+#     1.79/2.01/2.23/2.46/2.68 -> 40.1/45.0/49.9/55.1/60.0%; nearest 50%: w0 2.23.
+#  4. noise_sd 0.1 (fixed, spec §16).
+#  5. beta (params.beta): naive dV = V_A - V_B on the gate's pairs (arm_seeds, seed 0):
+#     apple/pear +61.5, cat/dog -38.7, sun/moon -40.0, red/blue +19.4, bread/salt -26.4 Hz;
+#     largest beta with all 5 naive |expected PI| < 0.15 = 0.004929 -> 0.00492 (3 s.f.,
+#     rounded down; worst apple/pear +0.1497).
 #   theta       KC threshold (dimensionless, h is normalised PN input)
 #   g_apl       APL feedback gain on mean(r_KC)
 #   b_hz        MBON baseline rate (Hz)
@@ -234,10 +251,10 @@ params:
 #   kc_scale_hz reported KC rate in Hz per unit r_KC (ruling R1, default 10)
 # ---------------------------------------------------------------------------
 rate:
-  theta: 0.0
-  g_apl: 1.0
+  theta: 0.26
+  g_apl: 0.5
   b_hz: 12.0
-  w0: 1.0
+  w0: 2.23
   noise_sd: 0.1
   max_iter: 200
   tol: 1.0e-6
