@@ -200,7 +200,9 @@ mbon_sign:
 #   |expected PI| < 0.15: beta 0.00123 (worst: sun/moon +0.1497).
 params:
   odor_rate_hz: 300
-  kc_threshold_hz: 2
+  # 2026-10-30 Task R1 (rate model, spec §16): was 2 Hz for the spiking model. In the rate
+  # model KC Hz = r_KC * rate.kc_scale_hz, so 0.001 makes plasticity's "KC active" mean r_KC > 0.
+  kc_threshold_hz: 0.001
   dan_rate_hz: 200
   dan_ref_hz: 50
   dan_min_hz: 5
@@ -217,6 +219,29 @@ params:
   # "spontaneous firing activity of MBON-α3 with an average frequency of 12.1Hz".
   # Only one MBON type is measured there; the +-50% width (6-18 Hz) is an assumption.
   mbon_spontaneous_target_hz: [6, 18]
+
+# ---------------------------------------------------------------------------
+# Rate model of the memory centre (spec §16, flybrain/rate_mb.py; Lab runs only).
+# PLACEHOLDER values (Task R1): Task R2 calibrates theta, g_apl, b_hz and w0 on
+# untrained flies only (pre-registered, spec §16); noise_sd is fixed at 0.1.
+#   theta       KC threshold (dimensionless, h is normalised PN input)
+#   g_apl       APL feedback gain on mean(r_KC)
+#   b_hz        MBON baseline rate (Hz)
+#   w0          equal starting KC->MBON strength (Hz per unit r_KC), choice A
+#   noise_sd    per-fly SD of PN rate noise (r_PN = 1 + xi)
+#   max_iter    KC fixed-point iteration cap (hitting it is an error)
+#   tol         KC fixed-point convergence tolerance (max |delta r_KC|)
+#   kc_scale_hz reported KC rate in Hz per unit r_KC (ruling R1, default 10)
+# ---------------------------------------------------------------------------
+rate:
+  theta: 0.0
+  g_apl: 1.0
+  b_hz: 12.0
+  w0: 1.0
+  noise_sd: 0.1
+  max_iter: 200
+  tol: 1.0e-6
+  kc_scale_hz: 10
 
 # Natural-mode teaching signal: channel ids in config/channels.yaml, run at "high".
 natural:
