@@ -6,6 +6,7 @@
 
 const MAX_WORD = 30;
 const POLL_MS = 1000;
+const POLL_RETRIES = 3; // transient poll failures tolerated before giving up
 const ODOR_DEBOUNCE_MS = 300;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const SPELLING_TIP = "The fly smells each word as a fixed odor; spelling means nothing to it.";
@@ -84,7 +85,8 @@ async function errorText(r) {
   try { detail = (await r.json()).detail; } catch (e) { /* not JSON */ }
   if (typeof detail === "string" && detail) return detail;
   if (Array.isArray(detail) && detail.length) {
-    return detail.map((d) => String((d && d.msg) || d).replace(/^Value error, /, "")).join("; ");
+    return detail.map((d) => (d && typeof d.msg === "string" ? d.msg : typeof d === "string" ? d : JSON.stringify(d))
+      .replace(/^Value error, /, "")).join("; ");
   }
   return "server error (HTTP " + r.status + ")";
 }
@@ -479,24 +481,33 @@ async function runExperiment() {
     const { job_id: jobId } = await r.json();
     const total = expectedTrials(body);
     let job;
+    let misses = 0; // consecutive transient poll failures
     for (;;) {
+      let jr = null;
       try {
-        const jr = await fetch("/api/lab/jobs/" + encodeURIComponent(jobId));
+        jr = await fetch("/api/lab/jobs/" + encodeURIComponent(jobId));
         if (jr.status === 404) {
           fail("The server lost this experiment (was it restarted?). Memory is unchanged.");
           return;
         }
-        if (!jr.ok) {
-          fail("Could not read the experiment: " + (await errorText(jr)));
-          return;
-        }
+        if (!jr.ok) throw new Error(await errorText(jr));
         job = await jr.json();
+        misses = 0;
       } catch (e) {
-        fail("Lost contact with the server.");
+        if (++misses <= POLL_RETRIES) {
+          await sleep(POLL_MS);
+          continue;
+        }
+        fail((jr ? "Could not read the experiment: " + e.message : "Lost contact with the server.") +
+          " The run may still complete — check the memory panel.");
         return;
       }
       renderTrials(job.trials || []);
       if (job.state === "done" || job.state === "failed") break;
+      if (job.state !== "queued" && job.state !== "running") {
+        fail("Unexpected job state: " + String(job.state));
+        return;
+      }
       runStatus.textContent = job.state === "queued"
         ? "Waiting for the brain (another simulation is running)…"
         : "Running trial " + Math.min(total, (job.trials || []).length + 1) + " of " + total + "…";
@@ -556,6 +567,7 @@ async function resetFly() {
   setBusy(true);
   try {
     resetStatus.textContent = "Resetting…";
+    resetStatus.title = "";
     try {
       const r = await fetch("/api/lab/reset", { method: "POST" });
       if (!r.ok) {
@@ -563,7 +575,9 @@ async function resetFly() {
         return;
       }
       const out = await r.json();
-      resetStatus.textContent = "Archived to " + out.archive;
+      const archive = String(out.archive || "");
+      resetStatus.textContent = "Archived to " + (archive.split(/[\\/]/).filter(Boolean).pop() || archive);
+      resetStatus.title = archive;
     } catch (e) {
       resetStatus.textContent = "Could not reach the server.";
       return;
