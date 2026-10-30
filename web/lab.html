@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fly lab</title>
+  <meta name="description" content="Teach a model fruit fly to like or avoid words, then test it in a simulated T-maze.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="lab">
+  <header class="top">
+    <div class="top-row">
+      <h1>Fly lab</h1>
+      <a class="nav-link" href="index.html"><span aria-hidden="true">💬</span> Chat</a>
+    </div>
+    <p class="lede">Teach the fly that a word means reward or punishment, then let 100 simulated
+      flies choose between two words in a T-maze.</p>
+    <p class="model-notice">Connectome-wired rate model of the fly's memory centre — wiring from FlyWire v783; starting KC→MBON strengths assumed equal; firing-rate dynamics, not spikes.</p>
+  </header>
+
+  <div class="lab-layout">
+    <main class="lab-main">
+      <nav class="steps" aria-label="Experiment steps">
+        <button type="button" class="step-tab" data-step="1" aria-controls="step-1">① Experiment</button>
+        <button type="button" class="step-tab" data-step="2" aria-controls="step-2">② Words</button>
+        <button type="button" class="step-tab" data-step="3" aria-controls="step-3">③ Run</button>
+      </nav>
+
+      <!-- ① Experiment -->
+      <section id="step-1" class="step-panel" aria-labelledby="step-1-title">
+        <h2 id="step-1-title">① Pick an experiment</h2>
+        <fieldset class="presets">
+          <legend class="sr-only">Protocol</legend>
+          <div id="preset-list" class="preset-list"></div>
+        </fieldset>
+        <fieldset class="fly-choice">
+          <legend>Which fly?</legend>
+          <label class="radio"><input type="radio" name="fly" value="fresh" checked>
+            Fresh fly <span class="small">(empty memory, reproducible)</span></label>
+          <label class="radio"><input type="radio" name="fly" value="memory">
+            This fly's memory <span class="small">(starts from the vault and saves the result)</span></label>
+        </fieldset>
+        <div class="step-actions">
+          <button type="button" class="send" data-goto="2">Next: words</button>
+        </div>
+      </section>
+
+      <!-- ② Words -->
+      <section id="step-2" class="step-panel" aria-labelledby="step-2-title" hidden>
+        <h2 id="step-2-title">② Pick the words</h2>
+        <p class="hint">The fly smells each word as a fixed odor; spelling means nothing to it.</p>
+        <div class="word-field">
+          <label for="cs-plus">CS+ <span class="small" id="cs-plus-role">(paired with the teaching signal)</span></label>
+          <input id="cs-plus" class="word-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"
+            value="treat" title="The fly smells each word as a fixed odor; spelling means nothing to it."
+            aria-describedby="cs-plus-odor">
+          <div id="cs-plus-odor" class="odor" aria-live="polite"></div>
+        </div>
+        <div class="word-field">
+          <label for="cs-minus">CS− <span class="small" id="cs-minus-role">(presented alone)</span></label>
+          <input id="cs-minus" class="word-input" type="text" maxlength="40" autocomplete="off" spellcheck="false"
+            value="tree" title="The fly smells each word as a fixed odor; spelling means nothing to it."
+            aria-describedby="cs-minus-odor">
+          <div id="cs-minus-odor" class="odor" aria-live="polite"></div>
+        </div>
+        <p id="overlap-warning" class="warning" role="status" hidden></p>
+
+        <div id="custom-options" class="custom-options">
+          <fieldset id="signal-field" class="inline-field">
+            <legend>Teaching signal</legend>
+            <label class="radio"><input type="radio" name="signal" value="reward" checked> Reward (sugar)</label>
+            <label class="radio"><input type="radio" name="signal" value="punishment"> Punishment (shock)</label>
+          </fieldset>
+          <div id="pairings-field" class="num-field">
+            <label for="pairings">Pairings</label>
+            <input id="pairings" type="number" min="1" max="12" step="1" value="6" inputmode="numeric">
+          </div>
+          <div id="extinction-field" class="num-field">
+            <label for="extinction">Extinction trials</label>
+            <input id="extinction" type="number" min="0" max="12" step="1" value="6" inputmode="numeric">
+          </div>
+        </div>
+        <p id="words-error" class="form-error" role="alert"></p>
+        <div class="step-actions">
+          <button type="button" class="ghost" data-goto="1">Back</button>
+          <button type="button" class="send" data-goto="3">Next: run</button>
+        </div>
+      </section>
+
+      <!-- ③ Run -->
+      <section id="step-3" class="step-panel" aria-labelledby="step-3-title" hidden>
+        <h2 id="step-3-title">③ Run</h2>
+        <p id="run-summary" class="run-summary"></p>
+        <div class="step-actions">
+          <button type="button" class="ghost" data-goto="2">Back</button>
+          <button type="button" id="run" class="send">Run experiment</button>
+        </div>
+        <p id="run-status" class="run-status" role="status" aria-live="polite"></p>
+        <div id="trials-wrap" class="trials-wrap" hidden>
+          <h3>Trials</h3>
+          <ol id="trials" class="trials"></ol>
+        </div>
+        <div id="result" class="result" hidden>
+          <h3>T-maze test</h3>
+          <svg id="tmaze" class="tmaze" viewBox="0 0 320 170" role="img" aria-label="T-maze"></svg>
+          <p id="result-headline" class="result-headline"></p>
+          <p id="result-expected" class="result-expected"></p>
+          <p id="result-interpretation" class="result-interpretation"></p>
+          <p id="result-air" class="small"></p>
+          <p id="result-flags" class="warning" hidden></p>
+          <ul id="result-saved" class="plain small"></ul>
+        </div>
+      </section>
+    </main>
+
+    <aside class="memory-panel" aria-label="This fly's memory">
+      <details id="memory" open>
+        <summary>This fly's memory</summary>
+        <ul id="memory-list" class="memory-list"></ul>
+        <ul id="memory-warnings" class="plain warning-list"></ul>
+        <button type="button" id="reset" class="ghost danger">Reset fly</button>
+        <p id="reset-status" class="small" role="status"></p>
+      </details>
+    </aside>
+  </div>
+
+  <footer class="foot">
+    <p>Model of anatomical connectivity, not a recording of a living fly.</p>
+    <p>Connectome data: <a href="https://flywire.ai" rel="noopener">FlyWire</a>
+      (Dorkenwald et al. 2024; Schlegel et al. 2024), licensed
+      <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noopener license">CC BY-NC 4.0</a>.</p>
+  </footer>
+
+  <script src="lab.js"></script>
+</body>
+</html>

@@ -1,0 +1,599 @@
+"use strict";
+
+// Fly lab: word-learning experiments (spec §9, layout B: three steps + animated T-maze).
+// All server-provided text is inserted with textContent, never innerHTML.
+// The rate model has no natural mode (spec §16), so every run is optogenetic.
+
+const MAX_WORD = 30;
+const POLL_MS = 1000;
+const ODOR_DEBOUNCE_MS = 300;
+const SVG_NS = "http://www.w3.org/2000/svg";
+const SPELLING_TIP = "The fly smells each word as a fixed odor; spelling means nothing to it.";
+const EXPECTED_TIP = "the average over the flies' choice probabilities";
+
+const PRESETS = [
+  { id: "naive", label: "Naive control",
+    text: "Untrained flies split about evenly between two new odors (PI ≈ 0)." },
+  { id: "appetitive", label: "Appetitive",
+    text: "Flies that smell an odor while their reward dopamine neurons fire later walk toward it (PI > 0)." },
+  { id: "aversive", label: "Aversive",
+    text: "Flies that smell an odor while their punishment dopamine neurons fire later avoid it (PI < 0)." },
+  { id: "extinction", label: "Extinction",
+    text: "After aversive training, smelling the odor alone again weakens the avoidance." },
+  { id: "custom", label: "Custom",
+    text: "Choose the teaching signal, the number of pairings and extinction trials; CS− is optional." },
+];
+const PRESET_SIGNAL = { appetitive: "reward", aversive: "punishment", extinction: "punishment" };
+
+const $ = (id) => document.getElementById(id);
+const presetList = $("preset-list");
+const csPlus = $("cs-plus");
+const csMinus = $("cs-minus");
+const overlapWarning = $("overlap-warning");
+const wordsError = $("words-error");
+const runBtn = $("run");
+const runStatus = $("run-status");
+const trialsWrap = $("trials-wrap");
+const trialsList = $("trials");
+const resultBox = $("result");
+const tmaze = $("tmaze");
+const resetBtn = $("reset");
+const resetStatus = $("reset-status");
+
+let busy = false; // one lab request (run or reset) in flight at a time
+const odor = { "cs-plus": null, "cs-minus": null }; // {word, glomeruli} | null per input
+
+// ---------- small helpers ----------
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function svgEl(tag, attrs) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
+  return node;
+}
+
+function fmtSigned(x) {
+  const n = Number(x) || 0;
+  return (n < 0 ? "−" : "+") + Math.abs(n).toFixed(2);
+}
+
+function reducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Client-side copy of the server's word rule: lower-case, NFC, strip surrounding
+// spaces and punctuation, 1-30 characters. Returns null when invalid.
+function normalizeWord(s) {
+  const w = String(s).normalize("NFC").toLowerCase().normalize("NFC")
+    .replace(/^[\s\p{P}\p{Z}]+|[\s\p{P}\p{Z}]+$/gu, "");
+  const n = [...w].length;
+  return n >= 1 && n <= MAX_WORD ? w : null;
+}
+
+// Error text from a failed response: FastAPI `detail` may be a string or a pydantic list.
+async function errorText(r) {
+  let detail = null;
+  try { detail = (await r.json()).detail; } catch (e) { /* not JSON */ }
+  if (typeof detail === "string" && detail) return detail;
+  if (Array.isArray(detail) && detail.length) {
+    return detail.map((d) => String((d && d.msg) || d).replace(/^Value error, /, "")).join("; ");
+  }
+  return "server error (HTTP " + r.status + ")";
+}
+
+// ---------- step ① ----------
+
+function currentPreset() {
+  const checked = document.querySelector('input[name="preset"]:checked');
+  return checked ? checked.value : "appetitive";
+}
+
+function currentFly() {
+  return document.querySelector('input[name="fly"]:checked').value;
+}
+
+function renderPresets() {
+  for (const p of PRESETS) {
+    const label = el("label", "preset-card");
+    const input = el("input");
+    input.type = "radio";
+    input.name = "preset";
+    input.value = p.id;
+    if (p.id === "appetitive") input.checked = true;
+    input.addEventListener("change", updatePresetOptions);
+    const body = el("span", "preset-body");
+    body.append(el("strong", null, p.label), el("span", "preset-text", p.text));
+    label.append(input, body);
+    presetList.append(label);
+  }
+}
+
+function updatePresetOptions() {
+  const preset = currentPreset();
+  const custom = preset === "custom";
+  $("custom-options").hidden = preset === "naive";
+  $("signal-field").hidden = !custom;
+  $("pairings-field").hidden = preset === "naive";
+  $("extinction-field").hidden = !(preset === "extinction" || custom);
+  $("extinction").min = custom ? "0" : "1";
+  $("cs-plus-role").textContent = preset === "naive" ? "(tested only)" : "(paired with the teaching signal)";
+  $("cs-minus-role").textContent = custom ? "(optional; blank tests against air)"
+    : preset === "naive" ? "(tested only)" : "(presented alone)";
+  wordsError.textContent = "";
+}
+
+// ---------- step ② ----------
+
+function renderOdor(id) {
+  const box = $(id + "-odor");
+  box.replaceChildren();
+  const o = odor[id];
+  if (o === "invalid") {
+    box.append(el("span", "form-error", "Not a valid word (1–30 characters, not only punctuation)."));
+  } else if (o === "error") {
+    box.append(el("span", "form-error", "Could not look up this word's odor."));
+  } else if (o && o.glomeruli) {
+    box.append(el("span", "odor-label", "Odor: glomeruli"));
+    const list = el("ul", "chip-list");
+    const other = odor[id === "cs-plus" ? "cs-minus" : "cs-plus"];
+    const otherSet = new Set(other && other.glomeruli ? other.glomeruli : []);
+    for (const g of o.glomeruli) {
+      const li = el("li", "chip chip-static" + (otherSet.has(g) ? " chip-overlap" : ""), g);
+      li.title = SPELLING_TIP;
+      list.append(li);
+    }
+    box.append(list);
+  }
+}
+
+function updateOverlap() {
+  const a = odor["cs-plus"];
+  const b = odor["cs-minus"];
+  renderOdor("cs-plus");
+  renderOdor("cs-minus");
+  const shared = a && b && a.glomeruli && b.glomeruli ? a.glomeruli.filter((g) => b.glomeruli.includes(g)) : [];
+  if (a && b && a.word && a.word === b.word) {
+    overlapWarning.textContent = "CS+ and CS− are the same word; pick two different words.";
+    overlapWarning.hidden = false;
+  } else if (shared.length) {
+    overlapWarning.textContent = "⚠ The two words share " + (shared.length === 1 ? "glomerulus " : "glomeruli ") +
+      shared.join(", ") + ", so they smell partly alike to the fly and are harder to tell apart.";
+    overlapWarning.hidden = false;
+  } else {
+    overlapWarning.textContent = "";
+    overlapWarning.hidden = true;
+  }
+}
+
+const odorTimers = {};
+const odorSeq = { "cs-plus": 0, "cs-minus": 0 };
+
+async function lookupOdor(input) {
+  const id = input.id;
+  const seq = ++odorSeq[id];
+  const raw = input.value;
+  if (!raw.trim()) {
+    odor[id] = null;
+    updateOverlap();
+    return;
+  }
+  if (normalizeWord(raw) === null) {
+    odor[id] = "invalid";
+    updateOverlap();
+    return;
+  }
+  let value;
+  try {
+    const r = await fetch("/api/lab/odor?word=" + encodeURIComponent(raw));
+    if (r.status === 422) value = "invalid";
+    else if (!r.ok) value = "error";
+    else value = await r.json();
+  } catch (e) {
+    value = "error";
+  }
+  if (seq !== odorSeq[id]) return; // a newer lookup for this input is on its way
+  odor[id] = value;
+  updateOverlap();
+}
+
+function scheduleOdor(input) {
+  clearTimeout(odorTimers[input.id]);
+  odorTimers[input.id] = setTimeout(() => lookupOdor(input), ODOR_DEBOUNCE_MS);
+}
+
+// The request body for the current form, or an error string.
+function buildRequest() {
+  const preset = currentPreset();
+  const plus = normalizeWord(csPlus.value);
+  if (plus === null) return "Type a valid CS+ word (1–30 characters).";
+  let minus = null;
+  if (csMinus.value.trim()) {
+    minus = normalizeWord(csMinus.value);
+    if (minus === null) return "Type a valid CS− word (1–30 characters), or leave it blank.";
+  } else if (preset !== "custom") {
+    return "This experiment compares two words: type a CS− word.";
+  }
+  if (minus !== null && minus === plus) return "Pick two different words.";
+  const body = { preset, cs_plus: plus, fly: currentFly() };
+  if (minus !== null) body.cs_minus = minus;
+  if (preset === "custom") {
+    body.signal = document.querySelector('input[name="signal"]:checked').value;
+  }
+  const counts = [];
+  if (preset !== "naive") counts.push(["pairings", 1]);
+  if (preset === "extinction") counts.push(["extinction", 1]);
+  if (preset === "custom") counts.push(["extinction", 0]);
+  for (const [name, lo] of counts) {
+    const v = Number($(name).value);
+    if (!Number.isInteger(v) || v < lo || v > 12) {
+      return (name === "pairings" ? "Pairings" : "Extinction trials") + " must be a whole number from " + lo + " to 12.";
+    }
+    body[name] = v;
+  }
+  return body;
+}
+
+function describe(body) {
+  const preset = PRESETS.find((p) => p.id === body.preset);
+  const signal = body.signal || PRESET_SIGNAL[body.preset];
+  const parts = [preset ? preset.label : body.preset,
+    "'" + body.cs_plus + "' (CS+) vs " + (body.cs_minus ? "'" + body.cs_minus + "' (CS−)" : "air")];
+  if (body.pairings) parts.push(body.pairings + " pairings with " + (signal === "punishment" ? "punishment" : "reward"));
+  if (body.extinction !== undefined && body.preset !== "appetitive" && body.preset !== "aversive") {
+    parts.push(body.extinction + " extinction trials");
+  }
+  parts.push(body.fly === "memory" ? "this fly's memory" : "fresh fly");
+  return parts.join(" · ");
+}
+
+// ---------- steps ----------
+
+function showStep(n, focus = true) {
+  if (n === 3) {
+    const body = buildRequest();
+    if (typeof body === "string") {
+      wordsError.textContent = body;
+      n = 2;
+    } else {
+      wordsError.textContent = "";
+      $("run-summary").textContent = describe(body);
+    }
+  }
+  for (const k of [1, 2, 3]) $("step-" + k).hidden = k !== n;
+  for (const tab of document.querySelectorAll(".step-tab")) {
+    if (Number(tab.dataset.step) === n) tab.setAttribute("aria-current", "step");
+    else tab.removeAttribute("aria-current");
+  }
+  if (focus) {
+    const heading = $("step-" + n + "-title");
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+}
+
+// ---------- step ③: trials ----------
+
+function expectedTrials(body) {
+  const n = body.preset === "naive" ? 0 : body.pairings || 0;
+  const m = body.preset === "extinction" || body.preset === "custom" ? body.extinction || 0 : 0;
+  return n * (body.cs_minus ? 2 : 1) + m + (body.cs_minus ? 3 : 2);
+}
+
+function trialItem(t) {
+  const li = el("li", "trial trial-" + t.kind);
+  li.append(el("span", "trial-i", (Number(t.i) || 0) + 1));
+  let text;
+  if (t.kind === "pair") text = t.word + (t.signal === "punishment" ? " + ⚡" : " + 🍬");
+  else if (t.kind === "extinction") text = t.word + " alone";
+  else if (t.kind === "test") text = "test " + (t.word == null ? "air" : t.word);
+  else text = t.word;
+  li.append(el("span", "trial-text", text));
+  li.title = t.kind === "pair" ? "CS+ with " + (t.signal || "teaching signal")
+    : t.kind === "cs_minus" ? "CS− alone"
+    : t.kind === "extinction" ? "extinction: CS+ alone"
+    : "T-maze arm";
+  if (t.flag) {
+    const flag = el("span", "trial-flag", "⚠");
+    const why = t.flag === "weak_dopamine" ? "weak dopamine: this pairing taught little" : String(t.flag);
+    flag.title = why;
+    flag.setAttribute("aria-label", why);
+    li.append(flag);
+    li.classList.add("trial-flagged");
+  }
+  return li;
+}
+
+function renderTrials(trials) {
+  // trials only ever grow: append the new ones
+  for (let k = trialsList.children.length; k < trials.length; k++) trialsList.append(trialItem(trials[k]));
+  trialsWrap.hidden = trials.length === 0;
+}
+
+// ---------- step ③: T-maze ----------
+
+const ARM = { left: { x0: 16, x1: 130 }, right: { x0: 190, x1: 304 }, y0: 30, y1: 66 };
+const STEM = { x0: 140, x1: 180, y0: 78, y1: 156 };
+const JUNCTION = { x: 160, y: 48 };
+
+function armSlot(side, k, n) {
+  const rows = 5;
+  const cols = Math.max(20, Math.ceil(n / rows));
+  const w = ARM.left.x1 - ARM.left.x0;
+  const dx = w / cols;
+  const dy = (ARM.y1 - ARM.y0) / rows;
+  const col = Math.floor(k / rows);
+  const row = k % rows;
+  // fill from the far end of the arm toward the junction
+  const x = side === "left" ? ARM.left.x0 + dx / 2 + col * dx : ARM.right.x1 - dx / 2 - col * dx;
+  return { x, y: ARM.y0 + dy / 2 + row * dy };
+}
+
+function stemSlot(i, n) {
+  const cols = 10;
+  const rows = Math.max(1, Math.ceil(n / cols));
+  const dx = (STEM.x1 - STEM.x0) / cols;
+  const dy = (STEM.y1 - STEM.y0) / rows;
+  return { x: STEM.x0 + dx / 2 + (i % cols) * dx, y: STEM.y0 + dy / 2 + Math.floor(i / cols) * dy };
+}
+
+// Draws the maze with A (CS+) on the right arm; returns the dots' running animations.
+function drawTmaze(result) {
+  const aName = result.a;
+  const bName = result.b == null ? "air" : result.b;
+  const choices = Array.isArray(result.choices) ? result.choices : [];
+  const n = (Number(result.n_a) || 0) + (Number(result.n_b) || 0) || choices.length;
+  tmaze.replaceChildren();
+  tmaze.append(svgEl("path", {
+    class: "maze", d: "M10 24 H310 V72 H184 V162 H136 V72 H10 Z",
+  }));
+  const left = svgEl("text", { class: "arm-label", x: 12, y: 16 });
+  left.textContent = bName + " · " + (Number(result.n_b) || 0);
+  const right = svgEl("text", { class: "arm-label", x: 308, y: 16, "text-anchor": "end" });
+  right.textContent = (Number(result.n_a) || 0) + " · " + aName;
+  tmaze.append(left, right);
+  tmaze.setAttribute("aria-label", "T-maze: " + (Number(result.n_a) || 0) + " of " + n + " flies went to '" +
+    aName + "' (right arm), " + (Number(result.n_b) || 0) + " to " + (result.b == null ? "air" : "'" + bName + "'") +
+    " (left arm)");
+
+  const animate = !reducedMotion() && typeof Element.prototype.animate === "function";
+  const counts = { a: 0, b: 0 };
+  const anims = [];
+  const stagger = Math.min(20, 1500 / Math.max(1, n));
+  const duration = 900;
+  for (let i = 0; i < n; i++) {
+    const choice = choices[i] === "b" ? "b" : "a";
+    const side = choice === "a" ? "right" : "left";
+    const end = armSlot(side, counts[choice]++, n);
+    const dot = svgEl("circle", { class: "fly-dot fly-dot-" + choice, cx: end.x.toFixed(2), cy: end.y.toFixed(2), r: 2.1 });
+    tmaze.append(dot);
+    if (animate) {
+      const start = stemSlot(i, n);
+      anims.push(dot.animate([
+        { transform: "translate(" + (start.x - end.x) + "px," + (start.y - end.y) + "px)" },
+        { transform: "translate(" + (JUNCTION.x - end.x) + "px," + (JUNCTION.y - end.y) + "px)", offset: 0.5 },
+        { transform: "translate(0px,0px)" },
+      ], { duration, delay: i * stagger, easing: "ease-in-out", fill: "backwards" }));
+    }
+  }
+  return anims;
+}
+
+let resultSeq = 0; // bumps on every run, so a late fill from an earlier run is dropped
+
+function renderResult(job, body) {
+  const seq = ++resultSeq;
+  const result = job.result;
+  resultBox.hidden = false;
+  for (const id of ["result-headline", "result-expected", "result-interpretation", "result-air"]) $(id).textContent = "";
+  $("result-saved").replaceChildren();
+  const anims = drawTmaze(result);
+
+  const n = (Number(result.n_a) || 0) + (Number(result.n_b) || 0);
+  const fill = () => {
+    $("result-headline").textContent = (Number(result.n_a) || 0) + " of " + n + " flies chose '" + result.a +
+      "' · PI " + fmtSigned(result.pi) + " ± " + (Number(result.se) || 0).toFixed(2);
+    const exp = $("result-expected");
+    exp.replaceChildren();
+    const term = el("abbr", null, "expected PI");
+    term.title = EXPECTED_TIP;
+    exp.append(term, document.createTextNode(" " + fmtSigned(result.expected_pi)));
+    $("result-interpretation").textContent = result.interpretation || "";
+    if (result.b != null && result.pi_vs_air != null) {
+      $("result-air").textContent = "'" + result.a + "' vs air: PI " + fmtSigned(result.pi_vs_air) +
+        " (expected " + fmtSigned(result.expected_pi_vs_air) + ")";
+    }
+    const flags = Array.isArray(result.flags) ? result.flags : [];
+    const flagBox = $("result-flags");
+    flagBox.hidden = flags.length === 0;
+    flagBox.textContent = flags.length
+      ? "⚠ Weak teaching signal on trial " + flags.map((i) => (Number(i) || 0) + 1).join(", ") +
+        ": those pairings taught little."
+      : "";
+    const saved = $("result-saved");
+    if (job.vault_note) {
+      const name = String(job.vault_note).split(/[\\/]/).pop();
+      const li = el("li", null, "Saved to vault: " + name);
+      li.title = String(job.vault_note);
+      saved.append(li);
+      const taught = result.params ? Number(result.params.n) > 0 : body.preset !== "naive";
+      saved.append(el("li", null, taught ? "Memory updated: '" + result.a + "'" : "Memory unchanged (no training)"));
+    } else if (body.fly === "fresh") {
+      saved.append(el("li", null, "Fresh fly: nothing saved to the vault."));
+    }
+  };
+  // the PI follows the dots; the timeout covers a paused animation clock (background tab)
+  const settled = Promise.allSettled(anims.map((x) => x.finished));
+  const settleMs = anims.length ? anims.length * 20 + 2500 : 0;
+  Promise.race([settled, sleep(settleMs)]).then(() => { if (seq === resultSeq) fill(); });
+}
+
+// ---------- step ③: running ----------
+
+function setBusy(on) {
+  busy = on;
+  runBtn.disabled = on;
+  resetBtn.disabled = on;
+}
+
+async function runExperiment() {
+  if (busy) {
+    runStatus.textContent = "An experiment is already running.";
+    return;
+  }
+  const body = buildRequest();
+  if (typeof body === "string") {
+    runStatus.textContent = body;
+    return;
+  }
+  setBusy(true);
+  try {
+    resultSeq++;
+    trialsList.replaceChildren();
+    trialsWrap.hidden = true;
+    resultBox.hidden = true;
+    runStatus.className = "run-status";
+    runStatus.textContent = "Starting…";
+    let r;
+    try {
+      r = await fetch("/api/lab/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } catch (e) {
+      fail("Could not reach the server.");
+      return;
+    }
+    if (!r.ok) {
+      fail("The server rejected the experiment: " + (await errorText(r)));
+      return;
+    }
+    const { job_id: jobId } = await r.json();
+    const total = expectedTrials(body);
+    let job;
+    for (;;) {
+      try {
+        const jr = await fetch("/api/lab/jobs/" + encodeURIComponent(jobId));
+        if (jr.status === 404) {
+          fail("The server lost this experiment (was it restarted?). Memory is unchanged.");
+          return;
+        }
+        if (!jr.ok) {
+          fail("Could not read the experiment: " + (await errorText(jr)));
+          return;
+        }
+        job = await jr.json();
+      } catch (e) {
+        fail("Lost contact with the server.");
+        return;
+      }
+      renderTrials(job.trials || []);
+      if (job.state === "done" || job.state === "failed") break;
+      runStatus.textContent = job.state === "queued"
+        ? "Waiting for the brain (another simulation is running)…"
+        : "Running trial " + Math.min(total, (job.trials || []).length + 1) + " of " + total + "…";
+      await sleep(POLL_MS);
+    }
+    if (job.state === "failed") {
+      fail("The experiment failed: " + (job.error || "unknown error") + ". Memory is unchanged.");
+      return;
+    }
+    runStatus.textContent = "Done: " + (job.trials || []).length + " trials.";
+    renderResult(job, body);
+    if (body.fly === "memory") loadMemory();
+  } finally {
+    setBusy(false);
+  }
+}
+
+function fail(message) {
+  runStatus.className = "run-status form-error";
+  runStatus.textContent = message;
+}
+
+// ---------- memory panel ----------
+
+async function loadMemory() {
+  const list = $("memory-list");
+  const warnings = $("memory-warnings");
+  let data;
+  try {
+    const r = await fetch("/api/lab/memory");
+    if (!r.ok) throw new Error(await errorText(r));
+    data = await r.json();
+  } catch (e) {
+    list.replaceChildren(el("li", "form-error", "Could not load the fly's memory."));
+    return;
+  }
+  list.replaceChildren();
+  const words = data.words || [];
+  if (!words.length) list.append(el("li", "small", "No words learned yet."));
+  for (const w of words) {
+    const li = el("li", "memory-word");
+    const head = el("div", "memory-head");
+    head.append(el("strong", null, w.word), el("span", "tag tag-" + w.valence, w.valence));
+    li.append(head);
+    li.append(el("div", "mono small",
+      "PI vs air " + fmtSigned(w.pi_vs_air) + " · scale " + (Number(w.memory_scale) || 0).toFixed(2)));
+    if (w.glomeruli && w.glomeruli.length) li.append(el("div", "mono small", w.glomeruli.join(" · ")));
+    list.append(li);
+  }
+  warnings.replaceChildren();
+  for (const w of data.warnings || []) warnings.append(el("li", "warning", "⚠ " + w));
+}
+
+async function resetFly() {
+  if (busy) return;
+  if (!window.confirm("Reset the fly? Its learned words move to the vault's Archive folder and it starts with an empty memory.")) return;
+  setBusy(true);
+  try {
+    resetStatus.textContent = "Resetting…";
+    try {
+      const r = await fetch("/api/lab/reset", { method: "POST" });
+      if (!r.ok) {
+        resetStatus.textContent = "Reset failed: " + (await errorText(r));
+        return;
+      }
+      const out = await r.json();
+      resetStatus.textContent = "Archived to " + out.archive;
+    } catch (e) {
+      resetStatus.textContent = "Could not reach the server.";
+      return;
+    }
+    await loadMemory();
+  } finally {
+    setBusy(false);
+  }
+}
+
+// ---------- wiring ----------
+
+for (const tab of document.querySelectorAll(".step-tab")) {
+  tab.addEventListener("click", () => showStep(Number(tab.dataset.step)));
+}
+for (const btn of document.querySelectorAll("[data-goto]")) {
+  btn.addEventListener("click", () => showStep(Number(btn.dataset.goto)));
+}
+for (const input of [csPlus, csMinus]) {
+  input.addEventListener("input", () => {
+    wordsError.textContent = "";
+    scheduleOdor(input);
+  });
+}
+runBtn.addEventListener("click", runExperiment);
+resetBtn.addEventListener("click", resetFly);
+
+renderPresets();
+updatePresetOptions();
+showStep(1, false);
+lookupOdor(csPlus);
+lookupOdor(csMinus);
+loadMemory();

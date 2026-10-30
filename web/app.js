@@ -242,8 +242,35 @@ function examplePrompts() {
   return ul;
 }
 
+function fmtSigned(x) {
+  const n = Number(x) || 0;
+  return (n < 0 ? "−" : "+") + Math.abs(n).toFixed(2);
+}
+
+// one line per learned word found in the message (spec §9, chat integration)
+function memoryLines(memories) {
+  const box = el("div", "memories");
+  for (const m of memories) {
+    box.append(el("p", "memory-line",
+      "Remembers '" + m.word + "' → " + m.valence + " (PI " + fmtSigned(m.pi_vs_air) + ")"));
+  }
+  return box;
+}
+
 // response: the JSON from /api/talk or /api/stimulate. viaAI: came from /api/talk.
 function renderCard(response, card, viaAI = true) {
+  card = renderBody(response, card, viaAI);
+  const memories = (response && response.memories) || [];
+  if (memories.length) {
+    const lines = memoryLines(memories);
+    const details = card.querySelector(":scope > .details");
+    if (details) card.insertBefore(lines, details);
+    else card.append(lines);
+  }
+  return card;
+}
+
+function renderBody(response, card, viaAI) {
   if (!card) card = newCard();
   const res = response || {};
   card.replaceChildren();
