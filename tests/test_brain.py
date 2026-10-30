@@ -116,3 +116,12 @@ def test_matches_dense_reference():
     ref = _dense_reference(w, inputs, s)
     assert (ref > 0).sum() > 5  # network is actually active
     np.testing.assert_allclose(fast, ref, atol=1e-9)
+
+
+def test_trial_hz_shape_and_mean():
+    w = toy(3, [(0, 1, 1000.0), (1, 2, 1000.0)])
+    r = simulate(w, {0: 150.0}, FAST)
+    assert r.trial_hz.shape == (3, FAST.trials)
+    assert r.trial_hz.dtype == np.float32
+    np.testing.assert_allclose(r.trial_hz.mean(axis=1), r.mean_hz, rtol=1e-6)
+    np.testing.assert_allclose(r.trial_hz.std(axis=1), r.std_hz, rtol=1e-5, atol=1e-5)

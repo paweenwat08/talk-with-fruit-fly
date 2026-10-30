@@ -1,0 +1,163 @@
+# "The fly learns words": memory configuration (model extension beyond Shiu et al. 2024).
+# Every cell type below is resolved against data/processed/neuron_index.parquet
+# (FlyWire v783 primary_type) by flybrain.memory_config.load_memory_config.
+
+# ---------------------------------------------------------------------------
+# Glomerulus pool: every ORN_<glomerulus> type in the index (53 in v783) minus
+# the exclusions below. Exclusion names must be glomeruli of an ORN_/HRN_/TRN_
+# type in the index (the loader rejects typos).
+#
+# Thermo- and hygrosensory glomeruli: in FlyWire v783 their receptor neurons are
+# typed HRN_VP1d, HRN_VP1l, HRN_VP4, HRN_VP5 (hygro) and TRN_VP1m, TRN_VP2,
+# TRN_VP3a, TRN_VP3b (thermo), not ORN_*, so they are never in the pool. They are
+# listed anyway so the exclusion and its reason are explicit.
+# ---------------------------------------------------------------------------
+glomeruli:
+  exclude:
+    - name: V
+      reason: "CO2 glomerulus (ORN_V, Gr21a/Gr63a): innate avoidance (Suh et al. 2004 Nature); a learned word must not carry innate valence."
+    - name: DA1
+      reason: "cVA pheromone glomerulus (ORN_DA1, Or67d): innate, sex-specific behaviour (Kurtovic et al. 2007 Nature)."
+    - name: VP1d
+      reason: "Hygrosensory (FlyWire type HRN_VP1d); not an odor channel. No ORN_ type in v783."
+    - name: VP1l
+      reason: "Hygrosensory (FlyWire type HRN_VP1l); not an odor channel. No ORN_ type in v783."
+    - name: VP4
+      reason: "Hygrosensory (FlyWire type HRN_VP4); not an odor channel. No ORN_ type in v783."
+    - name: VP5
+      reason: "Hygrosensory (FlyWire type HRN_VP5); not an odor channel. No ORN_ type in v783."
+    - name: VP1m
+      reason: "Thermosensory (FlyWire type TRN_VP1m); not an odor channel. No ORN_ type in v783."
+    - name: VP2
+      reason: "Thermosensory (FlyWire type TRN_VP2); not an odor channel. No ORN_ type in v783."
+    - name: VP3a
+      reason: "Thermosensory (FlyWire type TRN_VP3a); not an odor channel. No ORN_ type in v783."
+    - name: VP3b
+      reason: "Thermosensory (FlyWire type TRN_VP3b); not an odor channel. No ORN_ type in v783."
+
+# Regexes on primary_type.
+cell_types:
+  kc: "^KC"                # 5,177 Kenyon cells (KCab*, KCapbp*, KCg*)
+  mbon: "^MBON"            # 96 MB output neurons (35 types incl. -like)
+  pam: "^PAM"              # 303 reward dopamine neurons
+  ppl1: "^PPL10[1-8]$"     # 16 punishment dopamine neurons (PPL101-PPL108)
+
+# ---------------------------------------------------------------------------
+# MBON numbering. FlyWire v783 MBONxx types follow the hemibrain numbering
+# (Li et al. 2020 eLife 9:e62576), which keeps Aso et al. 2014a eLife 3:e04577
+# Table 1 for MBON01-MBON22 ("MBON-01 ... MBON-22", also reprinted as Table 1 of
+# Aso et al. 2014b eLife 3:e04580) and adds MBON23-MBON35 (compartments from
+# Li et al. 2020 Figure 8 and its figure supplements). MBON08 (MBON-γ3, defined by
+# MB083C) "was not found in the hemibrain volume" (Li et al. 2020) and is not a type
+# in FlyWire v783 either. MBON15-like / MBON17-like are extra cells similar to
+# MBON15 / MBON17 (Li et al. 2020: "we refer to as MBON15-like and MBON17-like").
+# ---------------------------------------------------------------------------
+mbon_numbering:
+  MBON01: "MBON-γ5β′2a (M4/M6 cluster, glutamate)"
+  MBON02: "MBON-β2β′2a (M4/M6 cluster, glutamate)"
+  MBON03: "MBON-β′2mp (M4/M6 cluster, glutamate)"
+  MBON04: "MBON-β′2mp_bilateral (M4/M6 cluster, glutamate)"
+  MBON05: "MBON-γ4>γ1γ2 (MV2 cluster, glutamate)"
+  MBON06: "MBON-β1>α (MV2 cluster, glutamate)"
+  MBON07: "MBON-α1 (MV2 cluster, glutamate)"
+  MBON08: "MBON-γ3 (γ3 cluster, GABA); not present in FlyWire v783"
+  MBON09: "MBON-γ3β′1 (γ3 cluster, GABA)"
+  MBON10: "MBON-β′1 (GABA)"
+  MBON11: "MBON-γ1pedc>α/β (GABA)"
+  MBON12: "MBON-γ2α′1 (V3/V4 cluster, acetylcholine)"
+  MBON13: "MBON-α′2 (V3/V4 cluster, acetylcholine)"
+  MBON14: "MBON-α3 (V3/V4 cluster, acetylcholine)"
+  MBON15: "MBON-α′1 (V2 cluster, acetylcholine)"
+  MBON15-like: "similar to MBON-α′1 (Li et al. 2020)"
+  MBON16: "MBON-α′3ap (V2 cluster, acetylcholine)"
+  MBON17: "MBON-α′3m (V2 cluster, acetylcholine)"
+  MBON17-like: "similar to MBON-α′3m (Li et al. 2020)"
+  MBON18: "MBON-α2sc (V2 cluster, acetylcholine)"
+  MBON19: "MBON-α2p3p (V2 cluster, acetylcholine)"
+  MBON20: "MBON-γ1γ2 (transmitter N.D. in Aso 2014)"
+  MBON21: "MBON-γ4γ5 (transmitter N.D. in Aso 2014)"
+  MBON22: "MBON-calyx (transmitter N.D. in Aso 2014)"
+  MBON23: "MBON-α2sp (hemibrain; not in Aso 2014b)"
+  MBON24: "atypical MBON β2γ5 (Li et al. 2020)"
+  MBON25: "atypical MBON γ1γ2 (Li et al. 2020)"
+  MBON26: "atypical MBON β′2d (Li et al. 2020)"
+  MBON27: "atypical MBON γ5d (Li et al. 2020)"
+  MBON28: "atypical MBON α′3 (Li et al. 2020)"
+  MBON29: "atypical MBON γ4γ5 (Li et al. 2020)"
+  MBON30: "atypical MBON γ1γ2γ3 (Li et al. 2020)"
+  MBON31: "atypical MBON α′1a (Li et al. 2020)"
+  MBON32: "atypical MBON γ2 (Li et al. 2020)"
+  MBON33: "atypical MBON γ2γ3 (Li et al. 2020)"
+  MBON35: "atypical MBON γ2 (Li et al. 2020)"
+
+# ---------------------------------------------------------------------------
+# MBON valence: +1 approach, -1 avoid, 0 unknown (contributes no drive).
+# Source: Aso et al. 2014b eLife 3:e04580, "Mushroom body output neurons encode
+# valence and guide memory-based action selection in Drosophila".
+# Rule used (no guesses): a type gets a non-zero sign only if it is labelled
+# (not in brackets, i.e. not weak/stochastic, Table 2) by one of the six split-GAL4
+# drivers selected for robust CsChrimson phenotypes in the four-quadrant
+# red-light assay (Figure 2C screen; reproduced in Figure 3G-I; choice-zone
+# behaviour Figure 5D): avoidance MB434B, MB011B (glutamatergic);
+# attraction MB112C, MB083C (GABAergic), MB077B, MB052B (cholinergic).
+# Text: "all MBONs eliciting aversion were glutamatergic and all the MBONs
+# eliciting attraction were either GABAergic or cholinergic."
+# Caveat: MB011B, MB434B, MB083C and MB052B label several types together; the
+# sign is the group's activation phenotype, applied to each labelled member.
+# ---------------------------------------------------------------------------
+mbon_sign:
+  MBON01: {sign: -1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB011B (MBON-γ5β′2a, -β′2mp, -β′2mp_bilateral; Table 2) activation -> avoidance; Fig 5D choice zone."}
+  MBON02: {sign: 0, citation: "MBON-β2β′2a: only driver MB399B; not among the drivers with a reported activation phenotype in Aso 2014b. Unknown."}
+  MBON03: {sign: -1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB011B (MBON-γ5β′2a, -β′2mp, -β′2mp_bilateral; Table 2) activation -> avoidance."}
+  MBON04: {sign: -1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB011B (MBON-γ5β′2a, -β′2mp, -β′2mp_bilateral; Table 2) activation -> avoidance."}
+  MBON05: {sign: -1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB434B (MBON-γ4>γ1γ2, MBON-β1>α; Table 2) activation -> avoidance; Fig 5D; Video 2."}
+  MBON06: {sign: -1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB434B (MBON-γ4>γ1γ2, MBON-β1>α; Table 2) activation -> avoidance; Fig 5D; Video 2."}
+  MBON07: {sign: 0, citation: "MBON-α1 (MB310C): no activation phenotype reported in the Aso 2014b text. Unknown."}
+  MBON09: {sign: 1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB083C (MBON-γ3, MBON-γ3β′1, both labelled; Table 2) activation -> attraction (GABAergic); Fig 5D. γ3 and γ3β′1 are always co-labelled (Fig 2C legend); MBON08 absent in v783."}
+  MBON10: {sign: 0, citation: "MBON-β′1 (MB057B): no activation phenotype reported in Aso 2014b. Unknown."}
+  MBON11: {sign: 1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB112C (MBON-γ1pedc>α/β only; Table 2) activation -> attraction; text: single cell type 'had a significant effect'; Fig 5D."}
+  MBON12: {sign: 1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB077B (MBON-γ2α′1 only; Table 2) activation -> attraction (cholinergic); Fig 4 MB112C+MB077B strongest attraction; Fig 5D."}
+  MBON13: {sign: 0, citation: "MBON-α′2 (MB018B/MB082C/MB091C): no activation phenotype reported in Aso 2014b text. Unknown."}
+  MBON14: {sign: 0, citation: "MBON-α3 (MB082C/MB093C): no activation phenotype reported in Aso 2014b text. Unknown."}
+  MBON15: {sign: 1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB052B (MBON-α2sc, MBON-α′3ap, MBON-α′1 labelled; α2p3p and α′3m weak; Table 2) activation -> attraction (cholinergic V2 cluster); Fig 5D."}
+  MBON15-like: {sign: 0, citation: "Hemibrain-defined variant of MBON-α′1 (Li et al. 2020); not identified in Aso 2014b drivers. Unknown."}
+  MBON16: {sign: 1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB052B (MBON-α2sc, MBON-α′3ap, MBON-α′1 labelled; Table 2) activation -> attraction (cholinergic V2 cluster); Fig 5D."}
+  MBON17: {sign: 0, citation: "MBON-α′3m is only weakly/stochastically labelled by MB052B (bracketed in Aso 2014b Table 2). Unknown."}
+  MBON17-like: {sign: 0, citation: "Hemibrain-defined variant of MBON-α′3m (Li et al. 2020); not identified in Aso 2014b drivers. Unknown."}
+  MBON18: {sign: 1, citation: "Aso 2014b Fig 2C/Fig 3G-I: MB052B (MBON-α2sc, MBON-α′3ap, MBON-α′1 labelled; Table 2) activation -> attraction (cholinergic V2 cluster); Fig 5D."}
+  MBON19: {sign: 0, citation: "MBON-α2p3p is only weakly/stochastically labelled by MB052B (bracketed in Aso 2014b Table 2). Unknown."}
+  MBON20: {sign: 0, citation: "MBON-γ1γ2: no driver in Aso 2014b (screen covered 20 of 22 types). Unknown."}
+  MBON21: {sign: 0, citation: "MBON-γ4γ5: no driver in Aso 2014b. Unknown."}
+  MBON22: {sign: 0, citation: "MBON-calyx (MB242A/MB622B): no activation phenotype reported; transmitter undetermined. Unknown."}
+  MBON23: {sign: 0, citation: "Not tested in Aso 2014b. Unknown."}
+  MBON24: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON25: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON26: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON27: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON28: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON29: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON30: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON31: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON32: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON33: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+  MBON35: {sign: 0, citation: "Atypical MBON defined in the hemibrain (Li et al. 2020); not tested in Aso 2014b. Unknown."}
+
+# Starting values; Task 5 calibrates them.
+params:
+  odor_rate_hz: 100
+  kc_threshold_hz: 2
+  dan_rate_hz: 200
+  dan_ref_hz: 50
+  dan_min_hz: 5
+  dan_min_synapses: 5
+  eta: 0.5
+  epsilon: 0.2
+  floor: 0.05
+  beta: 0.05
+  test_trials: 10
+  trial_ms: 1000
+
+# Natural-mode teaching signal: channel ids in config/channels.yaml, run at "high".
+natural:
+  reward: sugar
+  punishment: bitter

@@ -194,4 +194,6 @@ def simulate(weights: Weights, inputs: dict, settings: SimSettings) -> FiringRat
 
     rate = counts.reshape(N, T).astype(np.float64) / (settings.sim_ms / 1000.0)
     # repo utils.py:60-66 get_rate: mean and np.std (ddof=0) across trials
-    return FiringRates(mean_hz=rate.mean(axis=1), std_hz=rate.std(axis=1))
+    return FiringRates(
+        mean_hz=rate.mean(axis=1), std_hz=rate.std(axis=1), trial_hz=rate.astype(np.float32)
+    )

@@ -61,6 +61,7 @@ class SimSettings:
 class FiringRates:
     mean_hz: np.ndarray  # length N, mean over trials
     std_hz: np.ndarray  # length N, population std over trials
+    trial_hz: np.ndarray | None = None  # [N, trials] float32, rate in each trial
 
 
 @dataclass
