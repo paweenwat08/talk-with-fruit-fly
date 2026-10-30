@@ -9,6 +9,10 @@ Prints (Task 5, spec §1 validation gate):
 
 All runs use fixed seeds (SEED below), so the output is deterministic.
 
+HISTORICAL: the default whole-brain mode and `--mb` (spiking) reproduce the findings tables
+only with the spiking-era values in git history (commits 7fd7b7d / 0b98c9c); the current
+config/memory.yaml is calibrated for the rate model (`--rate`).
+
     .venv/Scripts/python scripts/calibrate_memory.py          # whole brain (Task 5 probe)
     .venv/Scripts/python scripts/calibrate_memory.py --mb     # memory-centre circuit (spec §14)
     .venv/Scripts/python scripts/calibrate_memory.py --rate   # rate model (spec §16), naive flies only

@@ -1,9 +1,11 @@
-# The Fly Learns Words — Findings (feature stopped at the validation gate)
+# Findings: spiking attempts stopped; rate model (spec §16) passed
 
 - **Date:** 2026-10-30
-- **Branch:** `feat/fly-learns-words` (not merged)
+- **Branch:** `feat/fly-learns-words` (awaiting merge)
 - **Spec:** `docs/superpowers/specs/2026-10-27-fly-learns-words-design.md` (§14 amendment)
-- **Outcome:** stopped as agreed. In the connectome-based model, learning did not reproduce the published directions, and the gate does not loosen its assertions. The chat app on `main` is unaffected.
+- **Outcome (historical, spiking attempts):** stopped as agreed. In the connectome-based model, learning did not reproduce the published directions, and the gate does not loosen its assertions. The chat app on `main` is unaffected.
+
+**Current status:** the Lab now runs the connectome-wired rate model of the memory centre (spec §16). Its pre-registered gate passed once: appetitive +0.533, aversive −0.396, extinction −0.396→−0.150, specificity +0.008. Tasks 6–8 (vault, Lab API, Lab page) are done and the branch is awaiting merge. Everything below is the history of the spiking attempts and is kept as written.
 
 ## What was built (on the branch, reviewed)
 
@@ -41,13 +43,13 @@ The gate's results on the final model:
 
    Changing any of these after seeing the result would be tuning toward the expected answer, which the gate exists to prevent.
 4. **Natural mode can't run in the memory-centre circuit**, because the taste neurons for sugar and bitter aren't in it. In the whole brain, sugar barely drives PAM (6.6 Hz vs 6.4 Hz).
-5. **Sampled 10/100-fly PIs share a seed across arms**, which produced a spurious bias of about −0.12. This should be fixed before any sampled PI is shown to users.
+5. **(Historical; fixed by `arm_seeds`, spec §15.5.) Sampled 10/100-fly PIs share a seed across arms**, which produced a spurious bias of about −0.12. This should be fixed before any sampled PI is shown to users.
 
 ## If this is picked up again
 
 - Decide **in advance**, from the literature and not from these results, how valence is read out: a compartment-level balance per Aso 2014b, or a different MBON subset. Re-run the gate once, unchanged.
 - Alternatively, model the missing MBON inputs from outside the memory centre, or fix the antennal-lobe balance in the whole brain, then return to whole-brain learning.
-- Tasks 6–8 (Obsidian vault, Lab API, Lab page) were not started. Their design stays valid if learning is fixed.
+- (Historical, as of the spiking stop: Tasks 6–8 were not started; they are now done, see Current status.) Tasks 6–8 (Obsidian vault, Lab API, Lab page) were not started. Their design stays valid if learning is fixed.
 
 ## Evidence
 

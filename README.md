@@ -22,4 +22,14 @@
 
 3. Open http://localhost:8000
 
+### Lab
+
+The Lab is at http://localhost:8000/lab.html. Teach the fly a word, then see how 100 simulated flies choose in a T-maze.
+
+- "This fly's memory" runs and "Reset fly" write to `<repo>/fruitflyVault`, your Obsidian vault, by default. "Fresh fly" never writes.
+- `FLYBRAIN_VAULT` overrides the location (use an absolute path).
+- Reset moves everything to `Archive/`; nothing is deleted.
+- Deleting a word note forgets that word, and `memory_scale` in a note can be edited.
+- The Lab uses a connectome-wired rate model of the memory centre (spec §16); chat uses the whole-brain spiking model.
+
 Model of anatomical connectivity, not a recording of a living fly. Connectome data: FlyWire (Dorkenwald et al. 2024; Schlegel et al. 2024), licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).

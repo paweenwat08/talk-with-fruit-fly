@@ -199,13 +199,16 @@ mbon_sign:
 #   beta = largest value <= 1/sigma0 (3 significant figures, rounded down) with all 5 naive
 #   |expected PI| < 0.15: beta 0.00123 (worst: sun/moon +0.1497).
 params:
-  odor_rate_hz: 300
+  # Spiking-only (whole-brain / memory-centre spiking models; ignored by the rate model, spec §16):
+  # odor_rate_hz, trial_ms, mbon_background_hz, dan_min_hz.
+  odor_rate_hz: 300  # spiking-only
   # 2026-10-30 Task R1 (rate model, spec §16): was 2 Hz for the spiking model. In the rate
-  # model KC Hz = r_KC * rate.kc_scale_hz, so 0.001 makes plasticity's "KC active" mean r_KC > 0.
+  # model KC Hz = r_KC * rate.kc_scale_hz, so 0.001 Hz is >= 1e-4 r-units at kc_scale_hz = 10:
+  # plasticity's "KC active" is then r_KC > 0.
   kc_threshold_hz: 0.001
   dan_rate_hz: 200
   dan_ref_hz: 50
-  dan_min_hz: 5
+  dan_min_hz: 5  # spiking-only
   dan_min_synapses: 5
   eta: 0.5
   epsilon: 0.2
@@ -214,8 +217,8 @@ params:
   # Naive-only calibration, see the `rate:` block comment.
   beta: 0.00492
   test_trials: 100
-  trial_ms: 1000
-  mbon_background_hz: 12
+  trial_ms: 1000  # spiking-only
+  mbon_background_hz: 12  # spiking-only
   # Target for the naive (no odor) MBON mean rate that mbon_background_hz is
   # calibrated to. Source: Hafez et al. 2023 eLife 12:e77578 (whole-cell recordings):
   # "spontaneous firing activity of MBON-α3 with an average frequency of 12.1Hz".
@@ -246,8 +249,8 @@ params:
 #   b_hz        MBON baseline rate (Hz)
 #   w0          equal starting KC->MBON strength (Hz per unit r_KC), choice A
 #   noise_sd    per-fly SD of PN rate noise (r_PN = 1 + xi)
-#   max_iter    KC fixed-point iteration cap (hitting it is an error)
-#   tol         KC fixed-point convergence tolerance (max |delta r_KC|)
+#   max_iter    cap on bisection steps for the APL feedback solve (hitting it is an error)
+#   tol         bisection tolerance on |G| for m = mean(r_KC)
 #   kc_scale_hz reported KC rate in Hz per unit r_KC (ruling R1, default 10)
 # ---------------------------------------------------------------------------
 rate:
