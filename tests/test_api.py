@@ -210,3 +210,32 @@ def test_memories_failure_does_not_break_talk(stub, lab):
     lab.memories_for = boom
     r = TestClient(api.create_app(stub, lab)).post("/api/talk", json={"message": "treat"})
     assert r.status_code == 200 and r.json()["error"] is None and r.json()["memories"] == []
+
+
+def test_vault_env_resolved_absolute(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("FLYBRAIN_VAULT", "rel/vault")
+    p = api._vault_path()
+    assert p.is_absolute() and p == (tmp_path / "rel" / "vault").resolve()
+    monkeypatch.delenv("FLYBRAIN_VAULT")
+    assert api._vault_path() == api.DEFAULT_VAULT.resolve()
+
+
+def test_lab_init_failure_keeps_chat_and_503s_lab(monkeypatch, tmp_path, stub):
+    from flybrain import channels, service as service_mod, weights as weights_mod
+    for name in ("w.npz", "i.parquet"):
+        (tmp_path / name).write_bytes(b"")
+    monkeypatch.setattr(api, "WEIGHTS_NPZ", tmp_path / "w.npz")
+    monkeypatch.setattr(api, "NEURON_INDEX", tmp_path / "i.parquet")
+    monkeypatch.setattr(weights_mod, "load_weights", lambda *a, **k: SimpleNamespace(index_of={}))
+    monkeypatch.setattr(channels, "load_config", lambda *a, **k: object())
+    monkeypatch.setattr(service_mod, "FlyService", lambda *a, **k: stub)
+
+    def boom(*a, **k):
+        raise RuntimeError("vault locked")
+    monkeypatch.setattr(api, "_build_lab", boom)
+    c = TestClient(api.create_app())
+    assert c.post("/api/talk", json={"message": "hi"}).status_code == 200
+    for r in (c.get("/api/lab/memory"), c.post("/api/lab/reset"), c.get("/api/lab/odor?word=x")):
+        assert r.status_code == 503
+        assert r.json()["detail"] == "Lab unavailable: vault locked"

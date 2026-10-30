@@ -1,3 +1,4 @@
+import dataclasses
 import threading
 import time
 from collections import OrderedDict
@@ -10,6 +11,10 @@ from flybrain.stimulus import apply_floors, plan_to_inputs, settings_for
 
 CACHE_SIZE = 64
 T = TypeVar("T")
+
+
+def _lean(rates):
+    return dataclasses.replace(rates, trial_hz=None)
 
 
 class FlyService:
@@ -26,7 +31,9 @@ class FlyService:
         self._wait_lock = threading.Lock()
         self._waiting = 0
         self._cache: OrderedDict = OrderedDict()  # guarded by _sim_lock
-        self.baseline = simulate_fn(weights, {}, settings)
+        # trial_hz is the whole-brain per-trial matrix (the Lab needs it, chat never does): drop it
+        # so the cache and baseline don't hold ~N x trials floats each.
+        self.baseline = _lean(simulate_fn(weights, {}, settings))
 
     def queue_position(self) -> int:
         with self._wait_lock:
@@ -126,6 +133,7 @@ class FlyService:
         rates = self._simulate(self.weights, plan_to_inputs(plan, self.config, self.weights.index_of),
                                settings)
         ran.append(key)
+        rates = _lean(rates)
         self._cache_put(key, rates)
         return rates
 

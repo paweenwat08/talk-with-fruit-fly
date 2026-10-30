@@ -116,8 +116,9 @@ def test_appetitive_order():
                 "expected_pi", "expected_pi_vs_air"):
         assert key in res
     assert (res["a"], res["b"]) == ("treat", "plain")
-    assert set(res["params"]) >= {"eta", "epsilon", "beta", "odor_rate_hz", "dan_rate_hz",
+    assert set(res["params"]) >= {"eta", "epsilon", "beta", "dan_rate_hz",
                                    "mode", "signal", "n", "m", "seed"}
+    assert not {"odor_rate_hz", "mbon_background_hz"} & set(res["params"])  # spiking-only
     assert res["params"]["seed"] == 3 and res["flags"] == []
     assert out["updated"].word == "treat" and (out["updated"].factors < 1).any()
 

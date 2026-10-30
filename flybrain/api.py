@@ -69,37 +69,54 @@ def _internal_error() -> dict:
             "sim_info": None, "citations": [], "notes": [], "error": "internal error", "memories": []}
 
 
-def _load_services():
-    """(FlyService, LabService) from the real files; the Lab runs the rate model (spec §16)."""
-    if not (WEIGHTS_NPZ.exists() and NEURON_INDEX.exists()):
-        raise SystemExit(MISSING_MSG)
-    from flybrain.channels import load_config
+def _vault_path() -> Path:
+    """FLYBRAIN_VAULT (or the default), always absolute so the cwd can't move the vault."""
+    return Path(os.environ.get("FLYBRAIN_VAULT") or DEFAULT_VAULT).resolve()
+
+
+def _build_lab(weights, config, service):
+    """The Lab runs the rate model (spec §16)."""
     from flybrain.lab import LabService
     from flybrain.mb_circuit import build_mb_circuit
     from flybrain.memory_config import load_memory_config
     from flybrain.models import SimSettings
     from flybrain.rate_mb import load_rate_params, rate_base, rate_simulator
-    from flybrain.service import FlyService
     from flybrain.vault import Vault
+
+    mb = build_mb_circuit(weights, MEMORY_YAML)
+    mcfg = load_memory_config(MEMORY_YAML, mb, receptor_types=weights.cell_types)
+    rp = load_rate_params(MEMORY_YAML)
+    vault = Vault(_vault_path(), mcfg)
+    model_params = {k: getattr(rp, k) for k in ("theta", "g_apl", "b_hz", "w0", "noise_sd", "kc_scale_hz")}
+    return LabService(rate_base(mb, mcfg, rp.w0), mcfg, vault, service, config,
+                      SimSettings(deadline_s=3600.0), simulate_fn=rate_simulator(mcfg, rp),
+                      model_params=model_params)
+
+
+def _load_services():
+    """(FlyService, LabService | None, lab_error | None) from the real files.
+
+    A Lab that fails to initialise must not take chat down with it."""
+    if not (WEIGHTS_NPZ.exists() and NEURON_INDEX.exists()):
+        raise SystemExit(MISSING_MSG)
+    from flybrain.channels import load_config
+    from flybrain.models import SimSettings
+    from flybrain.service import FlyService
     from flybrain.weights import load_weights
 
     weights = load_weights(WEIGHTS_NPZ, NEURON_INDEX)
     config = load_config(CHANNELS_YAML, weights.index_of)
     service = FlyService(weights, config, SimSettings())
-    mb = build_mb_circuit(weights, MEMORY_YAML)
-    mcfg = load_memory_config(MEMORY_YAML, mb, receptor_types=weights.cell_types)
-    rp = load_rate_params(MEMORY_YAML)
-    vault = Vault(Path(os.environ.get("FLYBRAIN_VAULT") or DEFAULT_VAULT), mcfg)
-    model_params = {k: getattr(rp, k) for k in ("theta", "g_apl", "b_hz", "w0", "noise_sd", "kc_scale_hz")}
-    lab = LabService(rate_base(mb, mcfg, rp.w0), mcfg, vault, service, config,
-                     SimSettings(deadline_s=3600.0), simulate_fn=rate_simulator(mcfg, rp),
-                     model_params=model_params)
-    return service, lab
+    try:
+        return service, _build_lab(weights, config, service), None
+    except Exception as e:
+        log.exception("Lab failed to initialise; chat continues without it")
+        return service, None, str(e) or type(e).__name__
 
 
-def create_app(service=None, lab=None) -> FastAPI:
+def create_app(service=None, lab=None, lab_error: str | None = None) -> FastAPI:
     if service is None:
-        service, lab = _load_services()
+        service, lab, lab_error = _load_services()
     app = FastAPI(title="Talk with a fruit fly")
 
     def memories_for(text: str) -> list:
@@ -135,6 +152,10 @@ def create_app(service=None, lab=None) -> FastAPI:
 
     if lab is not None:
         _lab_routes(app, lab)
+    elif lab_error is not None:
+        @app.api_route("/api/lab/{rest:path}", methods=["GET", "POST"])
+        def lab_unavailable(rest: str):
+            raise HTTPException(503, f"Lab unavailable: {lab_error}")
 
     app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
     return app

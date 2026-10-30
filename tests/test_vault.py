@@ -23,7 +23,7 @@ def run(v, word="tree", other=None, factors=(0.5, 1.0, 0.8), pi_air=0.4, scale=1
     req = ProtocolRequest(preset, word, other).validate()
     result = {"pi": pi_air, "se": 0.05, "pi_vs_air": pi_air, "expected_pi": 0.3,
               "expected_pi_vs_air": 0.3, "flags": [1], "interpretation": f"Flies approached '{word}'",
-              "params": {"eta": 0.5, "epsilon": 0.2, "beta": 3.0, "odor_rate_hz": 1, "dan_rate_hz": 5,
+              "params": {"eta": 0.5, "epsilon": 0.2, "beta": 3.0, "dan_rate_hz": 5,
                          "mode": "optogenetic", "signal": "reward", "n": 6, "m": 0, "seed": 7}}
     trials = [{"i": 0, "kind": "pair", "word": word, "signal": "reward", "dan_hz": 5.0, "flag": None},
               {"i": 1, "kind": "test", "word": word, "signal": None, "dan_hz": None, "flag": "weak_dopamine"}]

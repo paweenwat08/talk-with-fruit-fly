@@ -231,7 +231,7 @@ def run_protocol(req: ProtocolRequest, base: Weights, mcfg, memories: dict, simu
         "flags": [t["i"] for t in trials if t["flag"] == "weak_dopamine"],
         "params": {
             "eta": p["eta"], "epsilon": p["epsilon"], "beta": beta,
-            "odor_rate_hz": p["odor_rate_hz"], "dan_rate_hz": p["dan_rate_hz"],
+            "dan_rate_hz": p["dan_rate_hz"],
             "mode": req.mode, "signal": req.signal if n > 0 else None, "n": n, "m": m,
             "seed": settings.seed,
         },

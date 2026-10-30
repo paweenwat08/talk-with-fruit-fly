@@ -252,7 +252,7 @@ function memoryLines(memories) {
   const box = el("div", "memories");
   for (const m of memories) {
     box.append(el("p", "memory-line",
-      "Remembers '" + m.word + "' → " + m.valence + " (PI " + fmtSigned(m.pi_vs_air) + ")"));
+      "Remembers '" + m.word + "' → " + m.valence + " (PI " + fmtSigned(m.pi_vs_air) + ") — Lab memory-centre model"));
   }
   return box;
 }

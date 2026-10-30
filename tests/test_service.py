@@ -60,7 +60,7 @@ class Sim:
                 a[0] = a[1] = 25.0
             if 104 - 100 in inputs:
                 a[0] = a[1] = a[0] * 0.2
-            return FiringRates(a, np.ones(N))
+            return FiringRates(a, np.ones(N), np.ones((N, 2), dtype=np.float32))
         finally:
             self.active -= 1
 
@@ -227,3 +227,11 @@ def test_run_exclusive_counts_waiting():
     a.join()
     b.join()
     assert svc.queue_position() == 0
+
+
+def test_cache_and_baseline_drop_whole_brain_trial_hz():
+    svc = _svc(Sim())
+    out = svc.talk("sugar")
+    assert out["error"] is None and out["reading"] is not None
+    assert svc.baseline.trial_hz is None
+    assert svc._cache and all(r.trial_hz is None for r in svc._cache.values())
