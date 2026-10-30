@@ -25,7 +25,7 @@ B_HZ = 12.0
 
 # PN -> KC synapse counts (pre PN, post KC)
 PN_KC = {(0, 4): 3, (1, 4): 2,  # KC4: A only, h_A = 1
-         (0, 5): 1, (2, 5): 3,  # KC5: A 1/4, B 3/4
+         (0, 5): 2, (2, 5): 2,  # KC5: A 1/2, B 1/2
          (1, 6): 4,             # KC6: A only, h_A = 1
          (2, 7): 2, (3, 7): 2,  # KC7: B only
          (3, 8): 5}             # KC8: B only
@@ -153,10 +153,23 @@ def test_no_kc_active_gives_baseline():
 
 
 def test_nonconvergence_raises():
+    # bisection cap exhausted before |G| < tol: a clear error, never a hang
     with pytest.raises(RuntimeError, match="converge"):
-        sim(ODOR_AB, rp(g_apl=50.0, max_iter=1))
-    with pytest.raises(RuntimeError, match="converge"):  # oscillates: a cap, never a hang
-        sim(ODOR_AB, rp(g_apl=50.0, max_iter=200))
+        sim(ODOR_AB, rp(g_apl=50.0, max_iter=1, tol=1e-15))
+    with pytest.raises(RuntimeError, match="converge"):
+        sim(ODOR_AB, rp(g_apl=1.0, max_iter=3, tol=1e-12))
+
+
+def test_large_g_apl_converges():
+    # plain iteration oscillates here; the exact solve (ruling R2) converges
+    strong = sim(ODOR_A, rp(g_apl=50.0, noise_sd=0.0)).mean_hz[KCS]
+    weak = sim(ODOR_A, rp(g_apl=1.0, noise_sd=0.0)).mean_hz[KCS]
+    assert np.isfinite(strong).all() and (strong >= 0).all()
+    assert (strong > 0).sum() < (weak > 0).sum()  # 2 vs 3 active KCs
+    # it is the fixed point: r = max(0, h - theta - g * mean(r)) (r = Hz / kc_scale_hz)
+    r = strong / 10.0
+    h = np.array([1.0, 0.5, 1.0, 0.0, 0.0, 0.0])  # glomerulus A, no noise
+    assert r == pytest.approx(np.maximum(0.0, h - 50.0 * r.mean()), abs=1e-7)
 
 
 def test_seeded_determinism():

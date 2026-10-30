@@ -10,8 +10,8 @@ Per fly (trial) t, steady state, dimensionless rates:
              Input magnitude is ignored (odor_rate_hz is a spiking-only parameter).
   KC   h     = W_PN->KC^T r_PN, W = positive PN->KC synapse counts, each KC column divided
              by that KC's total PN input count (columns sum to 1; no PN input -> h = 0).
-       r_KC  = max(0, h - theta - g_APL * mean(r_KC)), fixed-point iteration from
-             max(0, h - theta) until max|delta| < tol; RuntimeError after max_iter.
+       r_KC  = max(0, h - theta - g_APL * mean(r_KC)), solved exactly per trial by bisection
+             on m = mean(r_KC) (ruling R2, see kc_fixed_point); RuntimeError after max_iter.
   MBON r_MBON_hz = max(0, b_hz + sum_k w_kj * r_KC_k), w = weights.matrix.data[mcfg.syn_pos]
              (so memory factors from effective_weights apply); w is in Hz per unit r_KC.
              MBON-row inputs (mbon_background_hz) are ignored.
@@ -113,17 +113,44 @@ def _rows(types: list, pattern: str) -> np.ndarray:
 
 
 def kc_fixed_point(h: np.ndarray, rp: RateParams) -> np.ndarray:
-    """r = max(0, h - theta - g_APL * mean(r)) per row of h ([trials, n_kc]); raises if no convergence."""
-    r = np.maximum(0.0, h - rp.theta)
+    """r = max(0, h - theta - g_APL * mean(r)) per row of h ([trials, n_kc]).
+
+    Spec §16 equation, unchanged; only the solver differs (controller ruling R2). With
+    m = mean(r) the fixed point reduces to the scalar m = F(m) := mean(max(0, h - theta - g*m)).
+    F is non-increasing, so G(m) = F(m) - m is strictly decreasing with a unique root in
+    [0, F(0)]. It is found by bisection per trial until |G| < tol (then |m - m*| <= |G|, since
+    G' <= -1), within max_iter steps; RuntimeError on an invalid bracket or an exhausted cap.
+    Unlike plain iteration, this converges for any g_APL >= 0.
+    """
+    h = np.asarray(h, dtype=np.float64)
+    base = h - rp.theta
+
+    def G(m):
+        return np.maximum(0.0, base - rp.g_apl * m[:, None]).mean(axis=1) - m
+
+    lo = np.zeros(h.shape[0])
+    hi = G(lo)  # F(0)
+    g_lo, g_hi = G(lo), G(hi)
+    if not (np.all(np.isfinite(g_lo)) and np.all(g_lo >= -rp.tol) and np.all(g_hi <= rp.tol)):
+        raise RuntimeError(f"KC rates did not converge: invalid bisection bracket "
+                           f"(theta={rp.theta}, g_apl={rp.g_apl})")
+    m_star = np.where(np.abs(g_lo) < rp.tol, lo, np.nan)
+    m_star = np.where(np.isnan(m_star) & (np.abs(g_hi) < rp.tol), hi, m_star)
     for _ in range(rp.max_iter):
-        nxt = np.maximum(0.0, h - rp.theta - rp.g_apl * r.mean(axis=1, keepdims=True))
-        if np.max(np.abs(nxt - r), initial=0.0) < rp.tol:
-            return nxt
-        r = nxt
-    raise RuntimeError(
-        f"KC rates did not converge within max_iter={rp.max_iter} "
-        f"(theta={rp.theta}, g_apl={rp.g_apl}, tol={rp.tol})"
-    )
+        todo = np.isnan(m_star)
+        if not todo.any():
+            break
+        mid = 0.5 * (lo + hi)
+        gm = G(mid)
+        m_star = np.where(todo & (np.abs(gm) < rp.tol), mid, m_star)
+        lo = np.where(gm > 0, mid, lo)
+        hi = np.where(gm < 0, mid, hi)
+    if np.isnan(m_star).any():
+        raise RuntimeError(
+            f"KC rates did not converge within max_iter={rp.max_iter} bisection steps "
+            f"(theta={rp.theta}, g_apl={rp.g_apl}, tol={rp.tol})"
+        )
+    return np.maximum(0.0, base - rp.g_apl * m_star[:, None])
 
 
 def rate_simulator(mcfg, rp: RateParams) -> Callable[[Weights, dict, SimSettings], FiringRates]:
