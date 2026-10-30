@@ -291,3 +291,27 @@ The user chose this direction in chat on 2026-10-30. The probe numbers are recor
 ### Still binding
 - The learning rule (§5), per-word memory, the vault (§8), the Lab page and API (§9) and the error handling (§10) are unchanged.
 - The rule that gate assertions are never loosened stands. If learning fails the published directions in this circuit, work stops and the findings are recorded.
+
+## 15. Pre-registered readout (2026-10-30, committed before any run with it)
+
+### Why
+With the §14 circuit, the per-type valence table from §6/R4 gave flat or wrong-signed learning. Before running again, the readout was re-derived from the literature alone, without looking at simulation results. The research, with quotes and sources, is in the SDD workspace (`readout-research.md`). The user approved this approach in chat with a strict budget: run the gate once with this rule; if it fails, stop and ask.
+
+### Rule (overrides §6 and ruling R4)
+1. **MBON sign from connectome dopamine identity.** For each MBON, let P = its PAM synapses and Q = its PPL1 synapses (direct DAN→MBON, from v783).
+   - P > Q gives sign −1 (avoid).
+   - Q > P gives sign +1 (approach).
+   - P + Q < 5, or P = Q, gives sign 0 (excluded).
+
+   This follows the "opposite valence" organisation: reward dopamine depresses avoidance-promoting outputs, and punishment dopamine depresses approach-promoting outputs (Aso et al. 2014b eLife; Aso & Rubin 2016 eLife; Bennett et al. 2021 Nat Commun). The sign table is computed once and frozen; the Aso 2014b per-type table is no longer used for the drive.
+2. **Drive.** `V(odor) = Σ_m s_m · r_m`: the plain sum over MBONs of sign × mean test-window rate, per fly, not normalised.
+3. **Choice and PI.** Unchanged in form: `P(A) = sigmoid(β · (V_A − V_B))` per fly, and the gate uses the expected PI. β is calibrated **only on naive (untrained) flies**, so naive expected |PI| < 0.15 across the 5 pre-set pairs, before any training run.
+4. **Fixed learning parameters.** η = 0.5 and ε = 0.2 are fixed in advance and not calibrated on learning results. odor_rate_hz 300, mbon_background_hz 12 and test_trials 100 stay as §14 calibrated them.
+5. **Independent seeds per T-maze arm** for sampled PIs. This removes the shared-seed bias; it does not affect the expected-PI gate.
+
+### Known limitations (accepted in advance, not corrected after seeing results)
+- The rule holds "in general". γ3/γ3β′1 and α1 are documented exceptions and will carry the rule's sign anyway.
+- No published model takes readout signs directly from connectome DAN identity, so this is an inference consistent with the literature.
+
+### Gate
+The §14 gate is unchanged in its thresholds and runs once. **If any learning direction fails, the feature stops, and the user is asked whether to switch to a classic rate-based mushroom-body model (option 2).** There is no further tuning.
