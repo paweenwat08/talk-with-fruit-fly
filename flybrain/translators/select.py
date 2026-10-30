@@ -37,7 +37,7 @@ def _backend(name: str, env, transport):
         def claude(text, config):
             if client is None:
                 raise TranslatorUnavailable("ANTHROPIC_API_KEY is not set")
-            return translator.translate(text, config, client=client)
+            return translator.translate(text, config, client=client, env=env)
         return claude
     if name == "ollama":
         return lambda text, config: ollama.translate(text, config, env=env, transport=transport)
@@ -46,8 +46,20 @@ def _backend(name: str, env, transport):
     return keyword.translate
 
 
+def label(name: str, env) -> str:
+    """What the page shows as the active translator (matches the plans' `source`)."""
+    if name == "claude":
+        return f"{translator.SOURCE} ({translator.model_name(env)})"
+    if name == "ollama":
+        return f"{ollama.model(env)} (local, Ollama)"
+    if name == "openai":
+        return f"{env.get('FLYBRAIN_OPENAI_MODEL') or '?'} (OpenAI-compatible API)"
+    return keyword.SOURCE
+
+
 def make_translator(env=None, transport=None):
-    """callable(text, config) -> StimulusPlan; `.backend` names the backend chosen."""
+    """callable(text, config) -> StimulusPlan; `.backend` names the backend chosen, `.label` how
+    the page shows it."""
     env = os.environ if env is None else env
     choice = (env.get("FLYBRAIN_TRANSLATOR") or "auto").strip().lower()
     if choice == "auto":
@@ -73,4 +85,5 @@ def make_translator(env=None, transport=None):
         return dataclasses.replace(keyword.translate(text, config),
                                    source=f"{keyword.SOURCE} (fallback: {reason})")
     translate.backend = name
+    translate.label = label(name, env)
     return translate

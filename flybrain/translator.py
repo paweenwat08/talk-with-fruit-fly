@@ -81,9 +81,17 @@ def normalize(raw: dict, config: Config) -> StimulusPlan:
     return StimulusPlan(channels=[], unmapped=(raw.get("unmapped") or "").strip() or NO_CHANNEL)
 
 
-def _call(client, text: str, config: Config):
+DEFAULT_MODEL = "claude-opus-5-5"
+
+
+def model_name(env=None) -> str:
+    env = os.environ if env is None else env
+    return env.get("FLYBRAIN_MODEL") or DEFAULT_MODEL
+
+
+def _call(client, text: str, config: Config, model: str | None = None):
     resp = client.messages.create(
-        model=os.environ.get("FLYBRAIN_MODEL", "claude-opus-5-5"),
+        model=model or model_name(),
         max_tokens=500,
         system=_system_prompt(config),
         tools=[_tool(config)],
@@ -110,14 +118,17 @@ def _reason(e: Exception) -> str:
     return "Claude error"
 
 
-def translate(text: str, config: Config, client=None) -> StimulusPlan:
+def translate(text: str, config: Config, client=None, env=None) -> StimulusPlan:
+    """`env` (default os.environ) supplies ANTHROPIC_API_KEY and FLYBRAIN_MODEL, so the settings
+    file can provide them without touching the process environment."""
     if client is None:
-        if not os.environ.get("ANTHROPIC_API_KEY"):
+        if not (env if env is not None else os.environ).get("ANTHROPIC_API_KEY"):
             raise TranslatorUnavailable("ANTHROPIC_API_KEY is not set")
-        client = anthropic.Anthropic(timeout=20.0, max_retries=1)
+        kw = {} if env is None else {"api_key": env["ANTHROPIC_API_KEY"]}
+        client = anthropic.Anthropic(timeout=20.0, max_retries=1, **kw)
     for _ in range(2):
         try:
-            raw = _call(client, text, config)
+            raw = _call(client, text, config, model_name(env))
         except anthropic.AnthropicError as e:
             raise TranslatorUnavailable(_reason(e)) from e
         if _valid(raw):

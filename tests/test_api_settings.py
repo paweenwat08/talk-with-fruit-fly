@@ -1,0 +1,171 @@
+import json
+import logging
+import os
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from flybrain import api
+from flybrain import settings as st
+from flybrain.service import FlyService
+from flybrain.models import SimSettings
+from test_service import Sim, _config, _weights
+
+SECRET_OPENAI = "sk-openai-SECRET-abc"
+SECRET_CLAUDE = "sk-ant-SECRET-xyz"
+
+
+def ollama_up(models=("qwen3:8b", "llama3:latest")):
+    def handle(request):
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": n} for n in models]})
+        content = json.dumps({"channels": [{"id": "water", "intensity": "high"}]})
+        return httpx.Response(200, json={"message": {"content": content}})
+    return httpx.MockTransport(handle)
+
+
+def ollama_down():
+    def refuse(request):
+        raise httpx.ConnectError("refused", request=request)
+    return httpx.MockTransport(refuse)
+
+
+def _config_with_keywords():
+    cfg = _config()
+    cfg.channels["sugar"].keywords = {"en": ["sugar"], "th": []}
+    cfg.channels["water"].keywords = {"en": ["water"], "th": []}
+    return cfg
+
+
+@pytest.fixture
+def path():
+    return st.settings_path(os.environ)
+
+
+def _app(path, transport, settings=None, env=None):
+    if settings:
+        st.save_settings(path, settings)
+    active = st.active_from_settings(path, env=env or {}, transport=transport)
+    svc = FlyService(_weights(), _config_with_keywords(), SimSettings(), translate_fn=active, simulate_fn=Sim())
+    return TestClient(api.create_app(svc, active=active)), svc
+
+
+def test_settings_file_lives_in_tmp(path, tmp_path):
+    assert tmp_path in path.parents
+    c, _ = _app(path, ollama_down())
+    c.post("/api/settings", json={"translator": "keyword"})
+    assert path.exists()
+    assert not (api.PROJECT_ROOT / ".env.flybrain.json").exists() or \
+        (api.PROJECT_ROOT / ".env.flybrain.json").resolve() != path
+
+
+def test_get_settings_view_and_active(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    body = c.get("/api/settings").json()
+    assert body["translator"] == "keyword" and body["sources"]["translator"] == "file"
+    assert body["active"] == "keywords"
+    assert body["openai_api_key_set"] is False
+
+
+def test_keys_never_in_responses_or_logs(path, caplog):
+    caplog.set_level(logging.DEBUG)
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    r = c.post("/api/settings", json={"openai_api_key": SECRET_OPENAI, "anthropic_api_key": SECRET_CLAUDE,
+                                      "openai_base_url": "https://api.example.test/v1", "openai_model": "m"})
+    assert r.status_code == 200
+    bodies = [r.text, c.get("/api/settings").text,
+              c.post("/api/settings", json={"translator": "openai"}).text,
+              c.post("/api/settings/test", json={"text": "sugar"}).text,
+              c.post("/api/settings", json={"translator": "claude"}).text,
+              c.get("/api/settings").text]
+    for text in bodies + [caplog.text]:
+        assert SECRET_OPENAI not in text and SECRET_CLAUDE not in text
+    view = c.get("/api/settings").json()
+    assert view["openai_api_key_set"] is True and view["anthropic_api_key_set"] is True
+    assert SECRET_OPENAI not in os.environ.values() and SECRET_CLAUDE not in os.environ.values()
+
+
+def test_remove_key(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword", "openai_api_key": SECRET_OPENAI})
+    assert c.get("/api/settings").json()["openai_api_key_set"] is True
+    view = c.post("/api/settings", json={"openai_api_key": None}).json()
+    assert view["openai_api_key_set"] is False
+    assert SECRET_OPENAI not in path.read_text(encoding="utf-8")
+
+
+def test_unsent_fields_are_kept(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword", "openai_api_key": SECRET_OPENAI})
+    c.post("/api/settings", json={"ollama_model": "llama3:latest"})
+    assert st.load_settings(path) == {"translator": "keyword", "openai_api_key": SECRET_OPENAI,
+                                      "ollama_model": "llama3:latest"}
+
+
+def test_live_swap_without_restart(path):
+    c, svc = _app(path, ollama_up(), {"translator": "ollama"})
+    first = c.post("/api/talk", json={"message": "sugar"}).json()
+    assert first["translation"]["source"] == "qwen3:8b (local, Ollama)"
+    view = c.post("/api/settings", json={"translator": "keyword"}).json()
+    assert view["active"] == "keywords"
+    second = c.post("/api/talk", json={"message": "sugar"}).json()
+    assert second["translation"]["source"] == "keywords"
+    assert second["translation"]["channels"] == [{"id": "sugar", "intensity": "med"}]
+
+
+def test_file_overrides_env_for_active(path):
+    c, _ = _app(path, ollama_up(), {"translator": "keyword"}, env={"FLYBRAIN_TRANSLATOR": "ollama"})
+    assert c.get("/api/settings").json()["active"] == "keywords"
+    c2, _ = _app(path, ollama_up(), {"translator": None}, env={"FLYBRAIN_TRANSLATOR": "ollama"})
+    body = c2.get("/api/settings").json()
+    assert body["sources"]["translator"] == "env" and body["active"] == "qwen3:8b (local, Ollama)"
+
+
+def test_ollama_models_listed(path):
+    c, _ = _app(path, ollama_up(), {"translator": "keyword"})
+    assert c.get("/api/settings/ollama-models").json() == {"reachable": True,
+                                                           "models": ["llama3:latest", "qwen3:8b"]}
+
+
+def test_ollama_models_unreachable(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    assert c.get("/api/settings/ollama-models").json() == {"reachable": False, "models": []}
+
+
+def test_test_endpoint_runs_current_translator_without_simulating(path):
+    c, svc = _app(path, ollama_down(), {"translator": "keyword"})
+    calls_before = len(svc._simulate.calls)
+    body = c.post("/api/settings/test", json={}).json()
+    assert body["source"] == "keywords"
+    assert body["channels"] == [{"id": "sugar", "intensity": "med"}, {"id": "water", "intensity": "med"}]
+    assert body["unmapped"] is None and isinstance(body["seconds"], float)
+    assert len(svc._simulate.calls) == calls_before
+    body = c.post("/api/settings/test", json={"text": "hello"}).json()
+    assert body["channels"] == [] and body["unmapped"]
+
+
+@pytest.mark.parametrize("payload", [
+    {"translator": "gpt5"},
+    {"ollama_host": "ftp://x"},
+    {"ollama_host": "127.0.0.1:11434"},
+    {"openai_base_url": "javascript:alert(1)"},
+    {"openai_model": "m" * 301},
+    {"openai_api_key": "k" * 301},
+    {"translator": 3},
+    {"unknown": "x"},
+])
+def test_validation_422(path, payload):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    assert c.post("/api/settings", json=payload).status_code == 422
+    assert st.load_settings(path) == {"translator": "keyword"}
+
+
+def test_test_endpoint_text_validated(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    assert c.post("/api/settings/test", json={"text": "a" * 501}).status_code == 422
+    assert c.post("/api/settings/test", json={"text": "   "}).status_code == 422
+
+
+def test_stub_service_gets_settings_routes(path):
+    from test_api import StubService
+    c = TestClient(api.create_app(StubService()))
+    assert c.get("/api/settings").status_code == 200

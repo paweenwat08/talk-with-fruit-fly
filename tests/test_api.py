@@ -1,3 +1,4 @@
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -68,9 +69,17 @@ def test_internal_error_source_none(stub):
 
 def test_real_services_use_make_translator(monkeypatch):
     import flybrain.translators as tr
+    from flybrain.settings import ActiveTranslator
     sentinel = object()
-    monkeypatch.setattr(tr, "make_translator", lambda: sentinel)
-    assert api._translate_fn() is sentinel
+    seen = {}
+
+    def fake(env, transport=None):
+        seen["env"] = env
+        return sentinel
+    monkeypatch.setattr(tr, "make_translator", fake)
+    active = api._translate_fn()
+    assert isinstance(active, ActiveTranslator) and active.current() is sentinel
+    assert seen["env"] is not os.environ  # a merged copy: settings never touch os.environ
 
 
 def test_talk_empty_422(client):

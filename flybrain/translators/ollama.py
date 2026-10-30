@@ -27,25 +27,32 @@ def model(env) -> str:
 def available(env=None, transport=None, timeout: float = 2.0) -> bool:
     """True if Ollama answers GET /api/tags within `timeout` seconds overall and lists the model."""
     env = os.environ if env is None else env
+    reachable, names = list_models(env, transport, timeout)
+    m = model(env)
+    return reachable and (m in names or f"{m}:latest" in names)
+
+
+def list_models(env=None, transport=None, timeout: float = 2.0) -> tuple[bool, list[str]]:
+    """(reachable, sorted model names) from GET /api/tags, within `timeout` seconds overall."""
+    env = os.environ if env is None else env
     pool = ThreadPoolExecutor(1)
     try:
-        return pool.submit(_listed, env, transport, timeout).result(timeout=timeout)
+        return pool.submit(_tags, env, transport, timeout).result(timeout=timeout)
     except FuturesTimeout:
-        return False
+        return False, []
     finally:
         pool.shutdown(wait=False)
 
 
-def _listed(env, transport, timeout: float) -> bool:
+def _tags(env, transport, timeout: float) -> tuple[bool, list[str]]:
     try:
         with httpx.Client(transport=transport, timeout=timeout) as client:
             resp = client.get(f"{host(env)}/api/tags")
             resp.raise_for_status()
             names = {m.get("name") for m in resp.json().get("models", [])}
     except (httpx.HTTPError, ValueError, AttributeError, TypeError):
-        return False
-    m = model(env)
-    return m in names or f"{m}:latest" in names
+        return False, []
+    return True, sorted(n for n in names if isinstance(n, str))
 
 
 def translate(text: str, config: Config, env=None, transport=None) -> StimulusPlan:

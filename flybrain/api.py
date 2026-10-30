@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS_NPZ = PROJECT_ROOT / "data" / "processed" / "brain_weights.npz"
@@ -64,6 +64,33 @@ class LabRunRequest(BaseModel):
         return v
 
 
+Setting = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+
+
+class SettingsUpdate(BaseModel):
+    """Only the fields sent are changed; null or "" deletes one (keys: "Remove key")."""
+    model_config = ConfigDict(extra="forbid")
+
+    translator: Literal["auto", "ollama", "openai", "claude", "keyword", ""] | None = None
+    ollama_host: Setting | None = None
+    ollama_model: Setting | None = None
+    openai_base_url: Setting | None = None
+    openai_model: Setting | None = None
+    openai_api_key: Setting | None = None
+    anthropic_api_key: Setting | None = None
+
+    @field_validator("ollama_host", "openai_base_url")
+    @classmethod
+    def _http_url(cls, v):
+        if v and not v.lower().startswith(("http://", "https://")):
+            raise ValueError("must start with http:// or https://")
+        return v
+
+
+class TranslatorTest(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] =         "here's some sugar water"
+
+
 def _internal_error() -> dict:
     return {"translation": {"channels": [], "unmapped": None, "source": None}, "reading": None,
             "sim_info": None, "citations": [], "notes": [], "error": "internal error", "memories": []}
@@ -94,9 +121,9 @@ def _build_lab(weights, config, service):
 
 
 def _translate_fn():
-    """The message translator picked from the environment (see flybrain.translators)."""
-    from flybrain import translators
-    return translators.make_translator()
+    """The message translator: settings file over the environment, swappable at run time."""
+    from flybrain import settings
+    return settings.active_from_settings()
 
 
 def _load_services():
@@ -112,7 +139,9 @@ def _load_services():
 
     weights = load_weights(WEIGHTS_NPZ, NEURON_INDEX)
     config = load_config(CHANNELS_YAML, weights.index_of)
-    service = FlyService(weights, config, SimSettings(), translate_fn=_translate_fn())
+    translate = _translate_fn()
+    translate.current()  # pick the translator at startup, as before (auto probes Ollama once)
+    service = FlyService(weights, config, SimSettings(), translate_fn=translate)
     try:
         return service, _build_lab(weights, config, service), None
     except Exception as e:
@@ -120,10 +149,18 @@ def _load_services():
         return service, None, str(e) or type(e).__name__
 
 
-def create_app(service=None, lab=None, lab_error: str | None = None) -> FastAPI:
+def create_app(service=None, lab=None, lab_error: str | None = None, active=None) -> FastAPI:
+    """`active`: the ActiveTranslator behind the settings panel (default: the service's own, else
+    one built from the settings file)."""
+    from flybrain import settings
     if service is None:
         service, lab, lab_error = _load_services()
+    if active is None:
+        active = getattr(service, "_translate", None)
+        if not isinstance(active, settings.ActiveTranslator):
+            active = settings.active_from_settings()
     app = FastAPI(title="Talk with a fruit fly")
+    _settings_routes(app, service, active)
 
     def memories_for(text: str) -> list:
         if lab is None:
@@ -203,3 +240,43 @@ def _lab_routes(app: FastAPI, lab) -> None:
             return lab.odor(word)
         except ValueError as e:
             raise HTTPException(422, str(e))
+
+
+def _settings_routes(app: FastAPI, service, active) -> None:
+    """The settings panel. Meant for local use (uvicorn binds 127.0.0.1 by default); API keys go
+    into the settings file and are never sent back."""
+    import time
+
+    from flybrain import settings
+    from flybrain.translators import ollama
+
+    def view() -> dict:
+        saved = settings.load_settings(active.path) if active.path else {}
+        return {**settings.public_view(saved, active.base_env), "active": active.label}
+
+    @app.get("/api/settings")
+    def get_settings():
+        return view()
+
+    @app.post("/api/settings")
+    def post_settings(body: SettingsUpdate):
+        if active.path is None:
+            raise HTTPException(409, "settings are not saved to a file in this app")
+        settings.save_settings(active.path, body.model_dump(exclude_unset=True))
+        active.rebuild()
+        log.info("settings saved; message translator is now %s", active.label)
+        return view()
+
+    @app.get("/api/settings/ollama-models")
+    def ollama_models():
+        reachable, models = ollama.list_models(active.env(), transport=active.transport, timeout=2.0)
+        return {"reachable": reachable, "models": models}
+
+    @app.post("/api/settings/test")
+    def test_translator(body: TranslatorTest | None = None):
+        text = (body or TranslatorTest()).text
+        start = time.perf_counter()
+        plan = active(text, service.config)
+        return {"source": plan.source,
+                "channels": [{"id": c, "intensity": i} for c, i in plan.channels],
+                "unmapped": plan.unmapped, "seconds": round(time.perf_counter() - start, 2)}
