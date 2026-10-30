@@ -1,6 +1,7 @@
 import threading
 import time
 from collections import OrderedDict
+from typing import Callable, TypeVar
 
 from flybrain import brain, translator
 from flybrain.models import StimulusPlan
@@ -8,6 +9,7 @@ from flybrain.readout import read
 from flybrain.stimulus import apply_floors, plan_to_inputs, settings_for
 
 CACHE_SIZE = 64
+T = TypeVar("T")
 
 
 class FlyService:
@@ -29,6 +31,20 @@ class FlyService:
     def queue_position(self) -> int:
         with self._wait_lock:
             return self._waiting
+
+    def run_exclusive(self, fn: Callable[[], T]) -> T:
+        """Run fn holding the simulation lock (one simulation at a time: chat and Lab)."""
+        with self._wait_lock:
+            self._waiting += 1
+        try:
+            self._sim_lock.acquire()
+        finally:
+            with self._wait_lock:
+                self._waiting -= 1
+        try:
+            return fn()
+        finally:
+            self._sim_lock.release()
 
     def talk(self, message: str) -> dict:
         try:
@@ -69,25 +85,18 @@ class FlyService:
         if "bitter" in ids and ids & {"sugar", "water"}:
             comparison_plan = StimulusPlan([c for c in plan.channels if c[0] != "bitter"], None)
 
-        with self._wait_lock:
-            self._waiting += 1
-        try:
-            self._sim_lock.acquire()
-        finally:
-            with self._wait_lock:
-                self._waiting -= 1
-        try:
+        def simulate():
             start = time.perf_counter()
             ran = []
             rates = self._rates(plan, ran)
             comparison = self._rates(comparison_plan, ran) if comparison_plan else None
             reading = read(rates, self.baseline, self.config, self.weights, comparison)
-            wall = time.perf_counter() - start
-            used = settings_for(plan, self.config, self.settings)
+            return reading, time.perf_counter() - start, settings_for(plan, self.config, self.settings), ran
+
+        try:
+            reading, wall, used, ran = self.run_exclusive(simulate)
         except Exception as e:  # incl. SimulationTimeout
             return self._response(plan, error=f"simulation failed: {e}")
-        finally:
-            self._sim_lock.release()
 
         citations, notes = [], []
         for cid, _ in plan.channels:

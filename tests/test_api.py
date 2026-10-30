@@ -103,3 +103,110 @@ def test_missing_weights_exits(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as e:
         api.create_app()
     assert str(e.value) == "Missing brain weights. Run: .venv/Scripts/python scripts/build_brain_weights.py"
+
+
+class StubLab:
+    def __init__(self):
+        self.started = []
+        self.jobs = {"j1": {"state": "done", "trials": [], "result": {"pi": 0.5}}}
+
+    def start(self, req, fly):
+        req.validate()
+        self.started.append((req, fly))
+        return "j1"
+
+    def job(self, job_id):
+        return self.jobs[job_id]
+
+    def memory(self):
+        return {"words": [], "warnings": []}
+
+    def reset(self):
+        return "C:/v/Archive/x"
+
+    def odor(self, word):
+        from flybrain.odor import normalize_word
+        return {"word": normalize_word(word), "glomeruli": ["DA1", "DM1", "VA1d"]}
+
+    def memories_for(self, text):
+        return [{"word": "treat", "valence": "approach", "pi_vs_air": 0.4}] if "treat" in text else []
+
+
+@pytest.fixture
+def lab():
+    return StubLab()
+
+
+@pytest.fixture
+def lclient(stub, lab):
+    return TestClient(api.create_app(stub, lab))
+
+
+def test_lab_run_ok(lclient, lab):
+    r = lclient.post("/api/lab/run", json={"preset": "appetitive", "cs_plus": "Treat", "cs_minus": "tree",
+                                           "fly": "memory"})
+    assert r.status_code == 200 and r.json() == {"job_id": "j1"}
+    req, fly = lab.started[0]
+    assert (req.cs_plus, req.cs_minus, req.mode, fly) == ("treat", "tree", "optogenetic", "memory")
+
+
+def test_lab_run_422_invalid_word(lclient, lab):
+    for body in ({"preset": "appetitive", "cs_plus": "!!!"},
+                 {"preset": "appetitive", "cs_plus": "x" * 31},
+                 {"preset": "appetitive", "cs_plus": "tree", "cs_minus": "  "},
+                 {"preset": "bogus", "cs_plus": "tree"},
+                 {"preset": "appetitive", "cs_plus": "tree", "fly": "old"}):
+        assert lclient.post("/api/lab/run", json=body).status_code == 422, body
+    assert lab.started == []
+
+
+def test_lab_run_409_same_word(lclient):
+    r = lclient.post("/api/lab/run", json={"preset": "appetitive", "cs_plus": "tree", "cs_minus": "TREE!"})
+    assert r.status_code == 409
+    assert "pick two different words" in r.text
+
+
+def test_lab_run_natural_mode_422(lclient, lab):
+    r = lclient.post("/api/lab/run", json={"preset": "appetitive", "cs_plus": "tree", "mode": "natural"})
+    assert r.status_code == 422
+    assert "natural mode is not available in the rate model" in r.text
+    assert lab.started == []
+
+
+def test_lab_job_404(lclient):
+    assert lclient.get("/api/lab/jobs/nope").status_code == 404
+    assert lclient.get("/api/lab/jobs/j1").json()["state"] == "done"
+
+
+def test_lab_memory_reset_odor(lclient):
+    assert lclient.get("/api/lab/memory").json() == {"words": [], "warnings": []}
+    assert lclient.post("/api/lab/reset").json() == {"archive": "C:/v/Archive/x"}
+    assert lclient.get("/api/lab/odor", params={"word": " Tree "}).json() == {
+        "word": "tree", "glomeruli": ["DA1", "DM1", "VA1d"]}
+    assert lclient.get("/api/lab/odor", params={"word": "?!"}).status_code == 422
+
+
+def test_talk_includes_memories(lclient):
+    r = lclient.post("/api/talk", json={"message": "a treat for you"})
+    assert r.json()["memories"] == [{"word": "treat", "valence": "approach", "pi_vs_air": 0.4}]
+
+
+def test_stimulate_memories_empty(lclient):
+    r = lclient.post("/api/stimulate", json={"channels": [{"id": "sugar", "intensity": "high"}]})
+    assert r.json()["memories"] == []
+
+
+def test_internal_error_has_memories(stub, lab):
+    stub.boom = True
+    c = TestClient(api.create_app(stub, lab))
+    for r in (c.post("/api/talk", json={"message": "treat"}),
+              c.post("/api/stimulate", json={"channels": [{"id": "sugar", "intensity": "low"}]})):
+        assert r.json()["error"] == "internal error" and r.json()["memories"] == []
+
+
+def test_memories_failure_does_not_break_talk(stub, lab):
+    def boom(text):
+        raise RuntimeError("secret")
+    lab.memories_for = boom
+    r = TestClient(api.create_app(stub, lab)).post("/api/talk", json={"message": "treat"})
+    assert r.status_code == 200 and r.json()["error"] is None and r.json()["memories"] == []

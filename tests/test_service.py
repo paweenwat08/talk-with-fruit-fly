@@ -182,3 +182,48 @@ def test_concurrent_requests_serialized():
     assert results["b"]["translation"]["channels"][0]["id"] == "water"
     assert results["a"]["reading"]["behaviors"][0]["state"] == "up"
     assert results["b"]["reading"]["behaviors"][0]["state"] == "none"
+
+
+def test_run_exclusive_serializes():
+    svc = _svc(Sim())
+    state = {"active": 0, "overlap": False}
+
+    def work(tag):
+        state["active"] += 1
+        state["overlap"] |= state["active"] > 1
+        time.sleep(0.05)
+        state["active"] -= 1
+        return tag
+
+    out = {}
+    ts = [threading.Thread(target=lambda k=k: out.__setitem__(k, svc.run_exclusive(lambda: work(k))))
+          for k in ("a", "b")]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert out == {"a": "a", "b": "b"}
+    assert not state["overlap"]
+
+
+def test_run_exclusive_counts_waiting():
+    svc = _svc(Sim())
+    hold, inside = threading.Event(), threading.Event()
+
+    def first():
+        inside.set()
+        hold.wait(5)
+
+    a = threading.Thread(target=lambda: svc.run_exclusive(first))
+    a.start()
+    assert inside.wait(5)
+    b = threading.Thread(target=lambda: svc.run_exclusive(lambda: None))
+    b.start()
+    deadline = time.time() + 5
+    while svc.queue_position() != 1 and time.time() < deadline:
+        time.sleep(0.01)
+    assert svc.queue_position() == 1
+    hold.set()
+    a.join()
+    b.join()
+    assert svc.queue_position() == 0
