@@ -90,7 +90,7 @@ def test_unmapped_skips_simulation():
     out = svc.talk("hi")
     assert len(sim.calls) == 1
     assert out["reading"] is None and out["sim_info"] is None and out["error"] is None
-    assert out["translation"] == {"channels": [], "unmapped": "blah"}
+    assert out["translation"] == {"channels": [], "unmapped": "blah", "source": None}
 
 
 def test_cache_hit():
@@ -235,3 +235,22 @@ def test_cache_and_baseline_drop_whole_brain_trial_hz():
     assert out["error"] is None and out["reading"] is not None
     assert svc.baseline.trial_hz is None
     assert svc._cache and all(r.trial_hz is None for r in svc._cache.values())
+
+
+def test_talk_reports_translation_source():
+    svc = _svc(Sim(), lambda t, c: StimulusPlan([("antenna_touch", "low")], None, source="qwen3:8b (local, Ollama)"))
+    out = svc.talk("blow")
+    assert out["translation"]["source"] == "qwen3:8b (local, Ollama)"
+    assert out["translation"]["channels"] == [{"id": "antenna_touch", "intensity": "high"}]
+
+
+def test_unmapped_reports_source():
+    out = _svc(Sim(), lambda t, c: StimulusPlan([], "nope", source="keyword translation")).talk("hi")
+    assert out["translation"]["source"] == "keyword translation"
+
+
+def test_stimulate_and_unavailable_have_no_source():
+    def boom(t, c):
+        raise translator.TranslatorUnavailable("no key")
+    assert _svc(Sim()).stimulate([("sugar", "low")])["translation"]["source"] is None
+    assert _svc(Sim(), boom).talk("x")["translation"]["source"] is None

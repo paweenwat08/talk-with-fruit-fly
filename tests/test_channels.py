@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+import yaml
 
 from flybrain.channels import load_config
 
@@ -57,7 +58,7 @@ def _with_caps(tmp_path, caps: str):
         "    rates_hz: {low: 50, med: 100, high: 200}\n" + caps, 1
     )
     path = tmp_path / "caps.yaml"
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -150,3 +151,27 @@ def test_real_config_loads():
     assert config.behaviors["feeding"].suppressible is True
     if "antenna_touch" in config.channels:
         assert config.channels["antenna_touch"].min_intensity == "high"
+
+
+def test_keywords_default_empty(config):
+    assert config.channels["good"].keywords == {}
+
+
+def test_keywords_parsed(tmp_path):
+    path = _with_caps(tmp_path, "    keywords: {en: [good, fine], th: [ดี]}\n")
+    assert load_config(path, INDEX_OF).channels["good"].keywords == {"en": ["good", "fine"], "th": ["ดี"]}
+
+
+@pytest.mark.parametrize("kw", [
+    "    keywords: [good]\n", "    keywords: {en: good}\n", "    keywords: {en: [1, 2]}\n",
+    "    keywords: {fr: [bon]}\n",
+])
+def test_keywords_invalid_raise(tmp_path, kw):
+    with pytest.raises(ValueError, match="good"):
+        load_config(_with_caps(tmp_path, kw), INDEX_OF)
+
+
+def test_real_config_has_keywords():
+    raw = yaml.safe_load(REAL_CONFIG.read_text(encoding="utf-8"))
+    for cid, e in raw["channels"].items():
+        assert e["keywords"]["en"] and e["keywords"]["th"], cid

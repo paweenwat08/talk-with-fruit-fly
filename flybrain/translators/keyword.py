@@ -1,0 +1,69 @@
+"""Keyword translator: word lists from config/channels.yaml (`keywords: {en, th}`). Never raises.
+
+English: whole word plus a simple plural (s/es), skipped if no/not/don't/without is within the
+2 words before it. Thai (no spaces between words): longest keyword first, each match consumed so
+น้ำ can't fire inside น้ำตาล; skipped right after ไม่ / ไม่มี / ไม่ใช่. One intensity cue
+(low / high, else med) applies to the whole message."""
+import re
+import unicodedata
+
+from flybrain.models import Config, StimulusPlan
+from flybrain.translator import NO_CHANNEL
+
+SOURCE = "keyword translation"
+EN_NEGATIONS = {"no", "not", "don't", "dont", "without"}
+TH_NEGATIONS = ("ไม่มี", "ไม่ใช่", "ไม่")
+# Common words that contain a short keyword (ยา "medicine" inside อยาก "want", พยายาม "try", ยาว "long"):
+# consumed like keywords but map to nothing.
+TH_NOT_KEYWORDS = ("อยาก", "พยายาม", "ยาว")
+EN_LOW, TH_LOW = ("a little", "a bit", "slightly", "some"), ("นิดหน่อย", "นิด", "เล็กน้อย")
+EN_HIGH, TH_HIGH = ("very", "lots", "a lot", "so much", "huge"), ("!!", "มาก", "เยอะ", "เต็ม")
+
+
+def _norm(text: str) -> str:
+    return unicodedata.normalize("NFC", text).lower().replace("’", "'")
+
+
+def _has_word(text: str, phrase: str) -> bool:
+    return re.search(rf"\b{re.escape(phrase)}\b", text) is not None
+
+
+def _intensity(text: str) -> str:
+    if any(_has_word(text, w) for w in EN_HIGH) or any(w in text for w in TH_HIGH):
+        return "high"
+    if any(_has_word(text, w) for w in EN_LOW) or any(w in text for w in TH_LOW):
+        return "low"
+    return "med"
+
+
+def _english_hit(text: str, word: str) -> bool:
+    for m in re.finditer(rf"\b{re.escape(word)}(?:s|es)?\b", text):
+        if not EN_NEGATIONS & set(re.findall(r"[a-z']+", text[:m.start()])[-2:]):
+            return True
+    return False
+
+
+def _thai_hits(text: str, words: list[tuple[str, str | None]]) -> set:
+    hits, work = set(), text
+    for word, cid in sorted(words, key=lambda p: -len(p[0])):
+        i = work.find(word)
+        while i != -1:
+            if not text[:i].rstrip().endswith(TH_NEGATIONS):
+                hits.add(cid)
+            work = work[:i] + "\0" * len(word) + work[i + len(word):]
+            i = work.find(word, i + len(word))
+    return hits
+
+
+def translate(text: str, config: Config) -> StimulusPlan:
+    text = _norm(text)
+    thai = [(_norm(w), cid) for cid, ch in config.channels.items() for w in ch.keywords.get("th", [])]
+    hits = _thai_hits(text, thai + [(w, None) for w in TH_NOT_KEYWORDS]) - {None}
+    for cid, ch in config.channels.items():
+        if cid not in hits and any(_english_hit(text, _norm(w)) for w in ch.keywords.get("en", [])):
+            hits.add(cid)
+    if not hits:
+        return StimulusPlan(channels=[], unmapped=NO_CHANNEL, source=SOURCE)
+    level = _intensity(text)
+    return StimulusPlan(channels=[(cid, level) for cid in config.channels if cid in hits],
+                        unmapped=None, source=SOURCE)

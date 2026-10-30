@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.sparse import csr_matrix
@@ -27,6 +27,7 @@ class Channel:
     max_sim_ms: float | None = None  # optional per-channel run cap (speed)
     chip_intensity: str = "med"  # intensity the UI chip sends: low|med|high
     min_intensity: str | None = None  # floor applied to every plan: low|med|high
+    keywords: dict = field(default_factory=dict)  # {"en"|"th": [str]} for the keyword translator
 
 
 @dataclass
@@ -68,6 +69,7 @@ class FiringRates:
 class StimulusPlan:
     channels: list  # [(channel_id, intensity)], intensity in low|med|high
     unmapped: str | None  # part of the message no channel covers, if any
+    source: str | None = None  # display name of the translator that made it (None for chips)
 
 
 @dataclass

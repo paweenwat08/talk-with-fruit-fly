@@ -65,7 +65,7 @@ class LabRunRequest(BaseModel):
 
 
 def _internal_error() -> dict:
-    return {"translation": {"channels": [], "unmapped": None}, "reading": None,
+    return {"translation": {"channels": [], "unmapped": None, "source": None}, "reading": None,
             "sim_info": None, "citations": [], "notes": [], "error": "internal error", "memories": []}
 
 
@@ -93,6 +93,12 @@ def _build_lab(weights, config, service):
                       model_params=model_params)
 
 
+def _translate_fn():
+    """The message translator picked from the environment (see flybrain.translators)."""
+    from flybrain import translators
+    return translators.make_translator()
+
+
 def _load_services():
     """(FlyService, LabService | None, lab_error | None) from the real files.
 
@@ -106,7 +112,7 @@ def _load_services():
 
     weights = load_weights(WEIGHTS_NPZ, NEURON_INDEX)
     config = load_config(CHANNELS_YAML, weights.index_of)
-    service = FlyService(weights, config, SimSettings())
+    service = FlyService(weights, config, SimSettings(), translate_fn=_translate_fn())
     try:
         return service, _build_lab(weights, config, service), None
     except Exception as e:

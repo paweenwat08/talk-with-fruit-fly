@@ -182,3 +182,9 @@ def _all_ids(path):
         for r in ch.get("root_ids", []):
             ids[r] = len(ids)
     return ids
+
+
+def test_source_is_claude(config):
+    c = FakeClient({"channels": [{"id": "sugar", "intensity": "high"}], "unmapped": None})
+    assert translate("sugar", config, client=c).source == "Claude"
+    assert translate("hi", config, client=FakeClient("bad", "bad")).source == "Claude"

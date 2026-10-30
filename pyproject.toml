@@ -1,4 +1,4 @@
 [tool.pytest.ini_options]
-markers = ["slow: uses real connectome", "live: calls real Claude API"]
+markers = ["slow: uses real connectome", "live: calls a real Claude API or local Ollama"]
 addopts = "-m 'not slow and not live'"
 testpaths = ["tests"]

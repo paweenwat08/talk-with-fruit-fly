@@ -11,6 +11,7 @@ CHANNEL_KEYS = ("label", "emoji", "example", "meaning", "root_ids", "rates_hz", 
 BEHAVIOR_KEYS = ("label", "region", "readout", "threshold_hz", "glow_full_hz", "citation")
 REGIONS = ("proboscis", "antennae", "wings")
 INTENSITIES = ("low", "med", "high")
+KEYWORD_LANGS = ("en", "th")
 
 
 def _require(kind: str, eid: str, entry, keys) -> None:
@@ -55,6 +56,16 @@ def _min_intensity(cid: str, entry: dict) -> str | None:
     return value
 
 
+def _keywords(cid: str, entry: dict) -> dict:
+    value = entry.get("keywords") or {}
+    ok = isinstance(value, dict) and all(
+        lang in KEYWORD_LANGS and isinstance(words, list) and all(isinstance(w, str) for w in words)
+        for lang, words in value.items())
+    if not ok:
+        raise ValueError(f"channel '{cid}' keywords must map {KEYWORD_LANGS} to lists of strings, got {value!r}")
+    return {lang: list(words) for lang, words in value.items()}
+
+
 def _suppressible(bid: str, entry: dict) -> bool:
     value = entry.get("suppressible", False)
     if not isinstance(value, bool):
@@ -83,6 +94,7 @@ def load_config(path: Path, index_of: dict[int, int]) -> Config:
             max_sim_ms=_cap(cid, e, "max_sim_ms", float),
             chip_intensity=_chip_intensity(cid, e),
             min_intensity=_min_intensity(cid, e),
+            keywords=_keywords(cid, e),
         )
         reason = _problem(ch.root_ids, index_of)
         if reason:

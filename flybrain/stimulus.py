@@ -20,7 +20,7 @@ def apply_floors(plan: StimulusPlan, config: Config) -> StimulusPlan:
         if floor is not None and _ORDER[intensity] < _ORDER[floor]:
             intensity = floor
         channels.append((cid, intensity))
-    return StimulusPlan(channels, plan.unmapped)
+    return dataclasses.replace(plan, channels=channels)
 
 
 def plan_to_inputs(plan: StimulusPlan, config: Config, index_of: dict[int, int]) -> dict[int, float]:

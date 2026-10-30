@@ -20,7 +20,8 @@ class StubService:
         if self.boom:
             raise RuntimeError("secret stack")
         self.talk_calls.append(message)
-        return {"translation": {"channels": [], "unmapped": None}, "reading": None,
+        return {"translation": {"channels": [], "unmapped": None, "source": "keyword translation"},
+                "reading": None,
                 "sim_info": None, "citations": [], "notes": [], "error": None}
 
     def stimulate(self, channels):
@@ -52,6 +53,24 @@ def test_talk_ok(client, stub):
     assert r.status_code == 200
     assert r.json()["error"] is None
     assert stub.talk_calls == ["hello"]
+
+
+def test_talk_returns_translation_source(client):
+    r = client.post("/api/talk", json={"message": "sugar"})
+    assert r.json()["translation"]["source"] == "keyword translation"
+
+
+def test_internal_error_source_none(stub):
+    stub.boom = True
+    r = TestClient(api.create_app(stub)).post("/api/talk", json={"message": "hi"})
+    assert r.json()["translation"]["source"] is None
+
+
+def test_real_services_use_make_translator(monkeypatch):
+    import flybrain.translators as tr
+    sentinel = object()
+    monkeypatch.setattr(tr, "make_translator", lambda: sentinel)
+    assert api._translate_fn() is sentinel
 
 
 def test_talk_empty_422(client):

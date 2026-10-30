@@ -123,9 +123,14 @@ function showThinking(card) {
   card.append(status);
 }
 
-function translationChips(translation, viaAI) {
+// translation.source names the translator ("qwen3:8b (local, Ollama)"); chips have none.
+function translationLabel(translation) {
+  return translation.source ? "translated by " + translation.source : "Stimulus";
+}
+
+function translationChips(translation) {
   const wrap = el("div", "translation");
-  wrap.append(el("span", "translation-label", viaAI ? "AI translation" : "Stimulus"));
+  wrap.append(el("span", "translation-label", translationLabel(translation)));
   const list = el("ul", "chip-list");
   for (const c of translation.channels || []) {
     const ch = channelById(c.id);
@@ -294,6 +299,7 @@ function renderBody(response, card, viaAI) {
     card.className = "card card-unsensed";
     card.append(el("p", "status", "The fly can't sense that."));
     card.append(el("p", "reason", translation.unmapped));
+    if (translation.source) card.append(el("p", "hint", translationLabel(translation)));
     card.append(el("p", "hint", "The model only has the inputs below. Try one of these:"));
     card.append(examplePrompts());
     fly.setAttribute("aria-label", "Fly illustration: nothing sensed");
@@ -307,7 +313,7 @@ function renderBody(response, card, viaAI) {
   }
 
   applyBehaviors(fly, res.reading.behaviors || []);
-  card.append(translationChips(translation, viaAI));
+  card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
     for (const n of res.notes) card.append(el("p", "note", n));
   }

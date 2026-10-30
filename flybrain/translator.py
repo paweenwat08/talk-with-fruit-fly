@@ -1,4 +1,5 @@
 """Claude stimulus translator: free text -> StimulusPlan. Never sees simulation results."""
+import dataclasses
 import os
 
 import anthropic
@@ -8,6 +9,7 @@ from .models import Config, StimulusPlan
 INTENSITIES = {"low": 0, "med": 1, "high": 2}
 NO_CHANNEL = "no sensory channel for this"
 TOOL_NAME = "report_stimuli"
+SOURCE = "Claude"
 
 
 class TranslatorUnavailable(Exception):
@@ -105,5 +107,5 @@ def translate(text: str, config: Config, client=None) -> StimulusPlan:
         except anthropic.AnthropicError as e:
             raise TranslatorUnavailable(str(e)) from e
         if _valid(raw):
-            return normalize(raw, config)
-    return StimulusPlan(channels=[], unmapped=NO_CHANNEL)
+            return dataclasses.replace(normalize(raw, config), source=SOURCE)
+    return StimulusPlan(channels=[], unmapped=NO_CHANNEL, source=SOURCE)

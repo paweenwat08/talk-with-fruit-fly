@@ -13,6 +13,9 @@ channels:
     label: Sugar taste
     emoji: "🍬"
     example: "Here's a drop of sugar water"
+    keywords:  # keyword translator (flybrain/translators/keyword.py)
+      en: [sugar, sweet, candy, candies, honey, fruit, juice, syrup, dessert, cake, sugary]
+      th: [น้ำตาล, หวาน, ขนม, น้ำผึ้ง, ผลไม้]
     meaning: "Sweet taste on the proboscis: labellar sugar-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940624963786, 720575940630233916, 720575940637568838, 720575940638202345,
@@ -27,6 +30,9 @@ channels:
     label: Water taste
     emoji: "💧"
     example: "Have a sip of plain water"
+    keywords:  # keyword translator (flybrain/translators/keyword.py)
+      en: [water, drink, wet, thirsty, sip]
+      th: [น้ำ, ดื่ม, เปียก]
     meaning: "Water taste on the proboscis: labellar water-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940612950568, 720575940631898285, 720575940606002609, 720575940612579053,
@@ -41,6 +47,9 @@ channels:
     label: Bitter taste
     emoji: "🍋"
     example: "This tastes bitter and nasty"
+    keywords:  # keyword translator (flybrain/translators/keyword.py)
+      en: [bitter, coffee, yuck, gross, medicine, quinine]
+      th: [ขม, ยา, กาแฟ]
     meaning: "Bitter taste on the proboscis: labellar bitter-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940621778381, 720575940602353632, 720575940617094208, 720575940619197093,
@@ -57,6 +66,9 @@ channels:
     label: Antenna touch / wind
     emoji: "🌬️"
     example: "I'm blowing on your antennae"
+    keywords:  # keyword translator (flybrain/translators/keyword.py)
+      en: [antenna, antennae, touch, poke, blow, blowing, wind, tickle]
+      th: [หนวด, จับ, แตะ, เป่า, ลม]
     meaning: "Touch or wind on the antennae: Johnston's organ mechanosensory neurons (JO-CE, JO-F, JO-D/m) used for antennal grooming"
     root_ids: [
       720575940619341105, 720575940630122015, 720575940611061526, 720575940615848788,
@@ -105,6 +117,9 @@ channels:
     label: Looming shadow
     emoji: "🌑"
     example: "A big shadow is coming at you!"
+    keywords:  # keyword translator (flybrain/translators/keyword.py)
+      en: [shadow, swat, hand, coming, danger, predator, bird, run]
+      th: [เงา, ตบ, มือ, อันตราย, นก]
     meaning: "A dark object rapidly approaching: LPLC2 and LC4 looming-sensitive visual projection neurons (both sides)"
     root_ids: [
       720575940603989420, 720575940605825666, 720575940606126438, 720575940606217138,

@@ -13,7 +13,7 @@
 
 ## Run it
 
-1. Optional: set `ANTHROPIC_API_KEY` (and optionally `FLYBRAIN_MODEL`). The stimulus chips work without it; only typed messages need it.
+1. Optional: pick a translator for typed messages (see [Translators](#translators)). With nothing set, typed messages still work through keyword matching, and the stimulus chips never need a translator.
 2. Start the server:
 
 ```bash
@@ -21,6 +21,23 @@
 ```
 
 3. Open http://localhost:8000
+
+### Translators
+
+A translator turns a typed message (English or Thai) into the fly's 5 senses: sugar, water, bitter, antenna touch and looming shadow. There are four backends:
+
+| Backend | What it needs | Card label |
+|---|---|---|
+| `claude` | `ANTHROPIC_API_KEY` (model: `FLYBRAIN_MODEL`, default `claude-opus-5-5`) | Claude |
+| `ollama` | [Ollama](https://ollama.com) running locally, free. `OLLAMA_HOST` (default `http://localhost:11434`), `OLLAMA_MODEL` (default `qwen3:8b`; run `ollama pull qwen3:8b` first) | qwen3:8b (local, Ollama) |
+| `openai` | Any OpenAI-compatible API (OpenAI, Groq, OpenRouter, LM Studio, vLLM...): `FLYBRAIN_OPENAI_BASE_URL` (e.g. `https://api.openai.com/v1`), `FLYBRAIN_OPENAI_API_KEY`, `FLYBRAIN_OPENAI_MODEL` | <model> (OpenAI-compatible API) |
+| `keyword` | Nothing. Uses the English and Thai word lists under `keywords:` in `config/channels.yaml` | keyword translation |
+
+`FLYBRAIN_TRANSLATOR` picks one. The default, `auto`, checks once at startup and uses Claude if `ANTHROPIC_API_KEY` is set. Otherwise it uses Ollama if it answers within 2 s and has the model, then `openai` if its three settings are set, and keywords last. Set `claude`, `ollama`, `openai` or `keyword` to force one.
+
+If the chosen backend fails for a message (no key, server down, HTTP error), that message falls back to keywords. The card then says "keyword translation (fallback: <reason>)".
+
+Every backend's output is checked against the 5 senses. Unknown channels are dropped, invalid replies are retried once and then treated as "no sensory channel". So a weak model can't invent a sense. On this machine's CPU/GPU, `qwen3:8b` takes about 6-7 s per message, plus about 12 s to load the model the first time.
 
 ### Lab
 

@@ -75,6 +75,7 @@ class FlyService:
             "translation": {
                 "channels": [{"id": c, "intensity": i} for c, i in plan.channels],
                 "unmapped": plan.unmapped,
+                "source": plan.source,
             },
             "reading": reading,
             "sim_info": sim_info,
@@ -84,7 +85,7 @@ class FlyService:
         }
 
     def _run(self, plan: StimulusPlan) -> dict:
-        plan = StimulusPlan(sorted(set(plan.channels)), plan.unmapped)
+        plan = dataclasses.replace(plan, channels=sorted(set(plan.channels)))
         if not plan.channels:
             return self._response(plan)
         ids = {c for c, _ in plan.channels}
