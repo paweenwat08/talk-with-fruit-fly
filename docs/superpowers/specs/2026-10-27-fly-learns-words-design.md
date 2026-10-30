@@ -315,3 +315,37 @@ With the §14 circuit, the per-type valence table from §6/R4 gave flat or wrong
 
 ### Gate
 The §14 gate is unchanged in its thresholds and runs once. **If any learning direction fails, the feature stops, and the user is asked whether to switch to a classic rate-based mushroom-body model (option 2).** There is no further tuning.
+
+## 16. Option 2 (2026-10-30): connectome-wired rate model of the memory centre
+
+### Why
+The §15 pre-registered spiking run failed. Learning moved the summed MBON drive by about 20 Hz, while innate differences between untrained words were about 245 Hz, because the KC→MBON strengths came from raw synapse counts. The user chose option 2 with choice A in chat on 2026-10-30. The stop-and-ask rule still applies.
+
+### Model (replaces the spiking simulation for Lab runs only; chat is unchanged)
+- **Circuit:** the §14 memory-centre sub-circuit (PNs, KCs, APL, MBONs, PAM, PPL1).
+- **PN→KC:** connectome synapse counts, normalised so each KC's input weights sum to 1.
+- **KC→MBON (choice A):** every KC→MBON connection present in v783 (count > 0) starts at one equal strength `w0`; absent connections stay absent.
+- **Steady-state rates, per fly, per odor presentation (dimensionless rates scaled to Hz):**
+  1. **PNs:** each PN of the word's 3 glomeruli gets `r_PN = 1 + ξ`; all other PNs are 0. ξ is per-fly Gaussian noise with SD `noise_sd`.
+  2. **KCs:** `r_KC = max(0, h_KC − θ − g_APL · mean(r_KC))`, with `h_KC = W_PN→KC · r_PN`. This is solved by fixed-point iteration until it converges, with a capped number of iterations; the cap is an error if hit.
+  3. **MBONs:** `r_MBON = max(0, b + Σ_KC w_eff · r_KC)`. `w_eff` is `w0` times the per-word memory factors (§5, unchanged).
+  4. **DANs** are set by the teaching signal: the taught group (PAM or PPL1) at `dan_rate_hz`, every other DAN at 0. Odor-alone and test trials have all DANs at 0. Natural mode is not available in this model; the UI hides it here.
+- **Interface:** the model exposes the same interface as `brain.simulate` (inputs → FiringRates with `mean_hz` and per-fly `trial_hz`). Protocol, plasticity, memory, T-maze and readout code are reused unchanged.
+- **Readout:** §15 rule (dopamine-identity signs, plain signed sum, expected-PI gate).
+
+### Pre-registration (calibrated on untrained flies only, committed before any training run)
+1. `θ`, `g_APL`: a word activates 5–10% of KCs (active means `r_KC > 0`) for the 5 gate words.
+2. `b`: the untrained MBON mean equals the measured resting rate of about 12 Hz (Hafez et al. 2023).
+3. `w0`: chosen so that an untrained odor raises the mean MBON rate by about 50% over baseline. This is a stated modelling assumption, set before training.
+4. `noise_sd`: 0.1.
+5. `β`: naive expected |PI| < 0.15 for the 5 pre-set naive pairs, using the largest β that satisfies this.
+6. **Fixed in advance:** η 0.5, ε 0.2, floor 0.05, test_trials 100.
+
+### Label (UI and experiment notes)
+"Connectome-wired rate model of the fly's memory centre — wiring from FlyWire v783; starting KC→MBON strengths assumed equal; firing-rate dynamics, not spikes."
+
+### Gate
+The §14 thresholds are unchanged. It runs once, after the calibration commit. If any check fails: stop, record the result in the findings document, and ask the user, recommending the next path.
+
+### Unchanged
+§8 vault, §9 Lab page and API (natural-mode option hidden), §10 error handling. Tasks 6–8 follow once the gate passes.
