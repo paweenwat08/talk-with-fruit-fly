@@ -99,3 +99,14 @@ def test_describe_sends_actual_level(config):
 def test_clean_drops_zero_percent(config):
     items = [{"id": "sweet", "percent": 0}, {"id": "good", "percent": 0.4}, {"id": "fear", "percent": 1}]
     assert feelings.clean(items, config) == [("fear", 1)]
+
+
+@pytest.mark.parametrize("fid,percent,expected", [
+    ("good", 85, {"signal": "reward", "pairings": 6}),
+    ("bad", 40, {"signal": "punishment", "pairings": 4}),
+    ("bad", 15, {"signal": "punishment", "pairings": 2}),
+    ("bad", 14, None),
+    ("fear", 90, None),
+])
+def test_teaching(fid, percent, expected):
+    assert feelings.teaching(fid, percent) == expected

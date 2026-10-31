@@ -14,6 +14,8 @@ KEYWORD_PERCENT = 50          # the keyword translator can't tell strength
 CHIP_PERCENT = {"low": 25, "med": 55, "high": 85}  # a chip's level, as a bar
 _LEVELS = ((70, "high"), (40, "med"), (MIN_SENT, "low"))
 _ORDER = {"low": 0, "med": 1, "high": 2}
+TEACH_SIGNAL = {"good": "reward", "bad": "punishment"}  # feeling -> Lab teaching signal
+TEACH_PAIRINGS = {"low": 2, "med": 4, "high": 6}
 
 __all__ = ["Feeling", "MIN_SENT", "KEYWORD_PERCENT", "CHIP_PERCENT", "load_feelings", "clean", "level",
            "to_channels", "for_channel", "describe"]
@@ -95,3 +97,11 @@ def describe(plan: StimulusPlan, config: Config) -> list[dict]:
             sends = f"not sent (under {MIN_SENT}%)"
         out.append({"id": fid, "label": f.label, "percent": pct, "sends": sends})
     return out
+
+
+def teaching(feeling_id: str, percent: int) -> dict | None:
+    """How a Good/Bad feeling teaches the fly in the Lab: {"signal", "pairings"}, or None."""
+    lv = level(percent)
+    if feeling_id not in TEACH_SIGNAL or lv is None:
+        return None
+    return {"signal": TEACH_SIGNAL[feeling_id], "pairings": TEACH_PAIRINGS[lv]}
