@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS_NPZ = PROJECT_ROOT / "data" / "processed" / "brain_weights.npz"
@@ -97,6 +97,15 @@ class SettingsUpdate(BaseModel):
         if v and not local_app.is_local(v):
             raise ValueError("must be an app on this computer (http://127.0.0.1:...)")
         return v
+
+
+class TeachRequest(BaseModel):
+    """Teach the fly one word of a chat message; the server works out signal and pairings."""
+    model_config = ConfigDict(extra="forbid")
+
+    word: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+    feeling: Literal["good", "bad"]
+    percent: Annotated[int, Field(ge=0, le=100)]
 
 
 class TranslatorTest(BaseModel):
@@ -230,6 +239,20 @@ def _lab_routes(app: FastAPI, lab) -> None:
             return {"job_id": lab.start(req, body.fly)}
         except SameWordError:
             raise HTTPException(409, "pick two different words")
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+
+    @app.post("/api/lab/teach", dependencies=[Depends(_same_origin)])
+    def lab_teach(body: TeachRequest):
+        """A Good/Bad feeling from chat teaches the fly its word, saved to the fly's memory."""
+        from flybrain import feelings
+        teach = feelings.teaching(body.feeling, body.percent)
+        if teach is None:
+            raise HTTPException(422, "this feeling is too weak to teach")
+        req = ProtocolRequest("custom", body.word, None, teach["signal"], "optogenetic",
+                              teach["pairings"], 0)
+        try:
+            return {"job_id": lab.start(req, "memory")}
         except ValueError as e:
             raise HTTPException(422, str(e))
 

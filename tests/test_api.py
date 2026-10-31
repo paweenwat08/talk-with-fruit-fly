@@ -267,3 +267,49 @@ def test_lab_init_failure_keeps_chat_and_503s_lab(monkeypatch, tmp_path, stub):
     for r in (c.get("/api/lab/memory"), c.post("/api/lab/reset"), c.get("/api/lab/odor?word=x")):
         assert r.status_code == 503
         assert r.json()["detail"] == "Lab unavailable: vault locked"
+
+
+# -- teach the fly a word from chat (feeling layer part 2) -----------------------------
+
+def test_teach_starts_memory_job(lclient, lab):
+    r = lclient.post("/api/lab/teach", json={"word": "die", "feeling": "bad", "percent": 85})
+    assert r.status_code == 200 and r.json() == {"job_id": "j1"}
+    req, fly = lab.started[0]
+    assert fly == "memory"
+    assert (req.preset, req.cs_plus, req.cs_minus, req.signal, req.pairings, req.extinction) == \
+        ("custom", "die", None, "punishment", 6, 0)
+
+
+def test_teach_good_low(lclient, lab):
+    lclient.post("/api/lab/teach", json={"word": "friends", "feeling": "good", "percent": 20})
+    req, _ = lab.started[0]
+    assert (req.signal, req.pairings) == ("reward", 2)
+
+
+def test_teach_rejects_page_sent_strength(lclient, lab):
+    r = lclient.post("/api/lab/teach", json={"word": "die", "feeling": "bad", "percent": 85, "pairings": 12})
+    assert r.status_code == 422 and lab.started == []
+
+
+@pytest.mark.parametrize("body", [
+    {"word": "die", "feeling": "bad", "percent": 14},
+    {"word": "die", "feeling": "fear", "percent": 90},
+    {"word": "", "feeling": "bad", "percent": 85},
+    {"word": "x" * 41, "feeling": "bad", "percent": 85},
+])
+def test_teach_invalid_is_422(lclient, lab, body):
+    assert lclient.post("/api/lab/teach", json=body).status_code == 422 and lab.started == []
+
+
+def test_teach_cross_site_refused(lclient, lab):
+    raw = '{"word": "die", "feeling": "bad", "percent": 85}'
+    assert lclient.post("/api/lab/teach", content=raw).status_code == 415
+    assert lclient.post("/api/lab/teach", json={"word": "die", "feeling": "bad", "percent": 85},
+                        headers={"Origin": "https://evil.example"}).status_code == 403
+    assert lab.started == []
+
+
+def test_teach_503_without_lab(stub):
+    c = TestClient(api.create_app(stub, None, "vault locked"))
+    r = c.post("/api/lab/teach", json={"word": "die", "feeling": "bad", "percent": 85})
+    assert r.status_code == 503
