@@ -36,7 +36,10 @@ def load_feelings(path, channel_ids) -> dict[str, Feeling]:
             raise ValueError(f"feeling '{fid}' is listed twice")
         if channel is not None and channel not in channel_ids:
             raise ValueError(f"feeling '{fid}' sends unknown channel '{channel}'")
-        out[fid] = Feeling(fid, entry["label"], entry["meaning"], channel)
+        cap = entry.get("max_level")
+        if cap is not None and cap not in _ORDER:
+            raise ValueError(f"feeling '{fid}' has max_level {cap!r}, not low/med/high")
+        out[fid] = Feeling(fid, entry["label"], entry["meaning"], channel, cap)
     return out
 
 
@@ -67,13 +70,16 @@ def level(percent: int) -> str | None:
 
 
 def to_channels(felt, config: Config) -> list[tuple[str, str]]:
-    """The senses the feelings send: one per channel, the stronger feeling's level wins."""
+    """The senses the feelings send: one per channel, the stronger feeling's level wins (each
+    feeling's level first capped at its max_level)."""
     out: dict[str, str] = {}
     for fid, pct in felt:
         f = config.feelings.get(fid)
         lv = level(pct)
         if f is None or f.channel is None or lv is None:
             continue
+        if f.max_level and _ORDER[lv] > _ORDER[f.max_level]:
+            lv = f.max_level
         if f.channel not in out or _ORDER[lv] > _ORDER[out[f.channel]]:
             out[f.channel] = lv
     return list(out.items())

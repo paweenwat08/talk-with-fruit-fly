@@ -19,7 +19,7 @@ def _ch(cid):
 @pytest.fixture
 def config():
     return with_feelings(Config(
-        channels={"sugar": _ch("sugar"), "water": _ch("water")},
+        channels={"sugar": _ch("sugar"), "water": _ch("water"), "bitter": _ch("bitter")},
         behaviors={},
         disabled={"looming": "no neurons"},
     ))
@@ -237,7 +237,7 @@ def test_normalize_feelings_to_channels(config):
     raw = {"feelings": [{"id": "thirst", "percent": 72}, {"id": "bad", "percent": 85}], "unmapped": None}
     plan = normalize(raw, config)
     assert plan.feelings == [("bad", 85), ("thirst", 72)]
-    assert plan.channels == [("water", "high")]
+    assert plan.channels == [("bitter", "low"), ("water", "high")]  # Bad sends only a little bitter
     assert plan.unmapped is None
 
 

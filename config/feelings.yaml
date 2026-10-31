@@ -2,6 +2,7 @@
 # `channel` is a channel id from channels.yaml, or null: shown on the card as "the fly can't feel
 # this yet" and never sent. `meaning` is given to the AI translators to choose with.
 # Percent -> level (flybrain/feelings.py): under 15 not sent, 15-39 low, 40-69 med, 70-100 high.
+# `max_level` (optional) caps the level a feeling sends: Good and Bad send only a little sugar/bitter.
 feelings:
   - id: sweet
     label: Sweet craving
@@ -23,14 +24,20 @@ feelings:
     label: Touch
     meaning: being touched, poked, brushed, wind
     channel: antenna_touch
+  - id: voice
+    label: Hearing your voice
+    meaning: being spoken to, greeted, asked a question or sung to (almost any message said to the fly)
+    channel: hearing
   - id: good
     label: Good
     meaning: pleasant, loving or rewarding in general
-    channel: null
+    channel: sugar
+    max_level: low
   - id: bad
     label: Bad
     meaning: unpleasant, sad or harmful in general
-    channel: null
+    channel: bitter
+    max_level: low
   - id: hunger
     label: Hunger
     meaning: being hungry or starving
