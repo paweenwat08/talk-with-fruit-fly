@@ -22,3 +22,6 @@ fruitflyVault
 
 # brainstorming companion
 .superpowers/
+
+# Claude Code local config (machine-specific paths)
+.claude/

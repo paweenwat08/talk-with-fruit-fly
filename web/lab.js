@@ -53,6 +53,12 @@ function el(tag, className, text) {
   return node;
 }
 
+// a warning line: alert icon (replaces the old ⚠ emoji) + text
+function withAlert(node, text) {
+  node.replaceChildren(icon("alert"), document.createTextNode(text));
+  return node;
+}
+
 function svgEl(tag, attrs) {
   const node = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs || {})) node.setAttribute(k, String(v));
@@ -166,8 +172,8 @@ function updateOverlap() {
     overlapWarning.textContent = "CS+ and CS− are the same word; pick two different words.";
     overlapWarning.hidden = false;
   } else if (shared.length) {
-    overlapWarning.textContent = "⚠ The two words share " + (shared.length === 1 ? "glomerulus " : "glomeruli ") +
-      shared.join(", ") + ", so they smell partly alike to the fly and are harder to tell apart.";
+    withAlert(overlapWarning, "The two words share " + (shared.length === 1 ? "glomerulus " : "glomeruli ") +
+      shared.join(", ") + ", so they smell partly alike to the fly and are harder to tell apart.");
     overlapWarning.hidden = false;
   } else {
     overlapWarning.textContent = "";
@@ -293,17 +299,22 @@ function trialItem(t) {
   const li = el("li", "trial trial-" + t.kind);
   li.append(el("span", "trial-i", (Number(t.i) || 0) + 1));
   let text;
-  if (t.kind === "pair") text = t.word + (t.signal === "punishment" ? " + ⚡" : " + 🍬");
-  else if (t.kind === "extinction") text = t.word + " alone";
+  if (t.kind === "pair") {
+    // the signal is an icon: lightning for punishment, sweet for reward
+    const span = el("span", "trial-text", t.word + " + ");
+    span.append(icon(t.signal === "punishment" ? "zap" : "candy", t.signal === "punishment" ? "punishment" : "reward"));
+    li.append(span);
+  } else if (t.kind === "extinction") text = t.word + " alone";
   else if (t.kind === "test") text = "test " + (t.word == null ? "air" : t.word);
   else text = t.word;
-  li.append(el("span", "trial-text", text));
+  if (t.kind !== "pair") li.append(el("span", "trial-text", text));
   li.title = t.kind === "pair" ? "CS+ with " + (t.signal || "teaching signal")
     : t.kind === "cs_minus" ? "CS− alone"
     : t.kind === "extinction" ? "extinction: CS+ alone"
     : "T-maze arm";
   if (t.flag) {
-    const flag = el("span", "trial-flag", "⚠");
+    const flag = el("span", "trial-flag");
+    flag.append(icon("alert"));
     const why = t.flag === "weak_dopamine" ? "weak dopamine: this pairing taught little" : String(t.flag);
     flag.title = why;
     flag.setAttribute("aria-label", why);
@@ -415,10 +426,12 @@ function renderResult(job, body) {
     const flags = Array.isArray(result.flags) ? result.flags : [];
     const flagBox = $("result-flags");
     flagBox.hidden = flags.length === 0;
-    flagBox.textContent = flags.length
-      ? "⚠ Weak teaching signal on trial " + flags.map((i) => (Number(i) || 0) + 1).join(", ") +
-        ": those pairings taught little."
-      : "";
+    if (flags.length) {
+      withAlert(flagBox, "Weak teaching signal on trial " + flags.map((i) => (Number(i) || 0) + 1).join(", ") +
+        ": those pairings taught little.");
+    } else {
+      flagBox.textContent = "";
+    }
     const saved = $("result-saved");
     if (job.vault_note) {
       const name = String(job.vault_note).split(/[\\/]/).pop();
@@ -558,7 +571,7 @@ async function loadMemory() {
     list.append(li);
   }
   warnings.replaceChildren();
-  for (const w of data.warnings || []) warnings.append(el("li", "warning", "⚠ " + w));
+  for (const w of data.warnings || []) warnings.append(withAlert(el("li", "warning"), w));
 }
 
 async function resetFly() {

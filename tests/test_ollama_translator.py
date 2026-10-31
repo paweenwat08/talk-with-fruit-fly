@@ -107,3 +107,19 @@ def test_model_not_found_reason(config):
     with pytest.raises(TranslatorUnavailable) as info:
         ollama.translate("x", config, env={"OLLAMA_MODEL": "tiny"}, transport=Fake("{}", status=404).transport)
     assert str(info.value) == "Ollama model tiny not found (ollama pull tiny)"
+
+
+def test_list_models_reachable_and_sorted():
+    from flybrain.translators import ollama
+
+    def handle(request):
+        return httpx.Response(200, json={"models": [{"name": "b:1"}, {"name": "a:2"}, {"bad": 1}]})
+    assert ollama.list_models({}, transport=httpx.MockTransport(handle)) == (True, ["a:2", "b:1"])
+
+
+def test_list_models_unreachable():
+    from flybrain.translators import ollama
+
+    def refuse(request):
+        raise httpx.ConnectError("refused", request=request)
+    assert ollama.list_models({}, transport=httpx.MockTransport(refuse)) == (False, [])

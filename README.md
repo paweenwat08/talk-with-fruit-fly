@@ -30,12 +30,22 @@ A translator turns a typed message (English or Thai) into the fly's 5 senses: su
 |---|---|---|
 | `claude` | `ANTHROPIC_API_KEY` (model: `FLYBRAIN_MODEL`, default `claude-opus-5-5`) | Claude |
 | `ollama` | [Ollama](https://ollama.com) running locally, free. `OLLAMA_HOST` (default `http://127.0.0.1:11434`), `OLLAMA_MODEL` (default `qwen3:8b`; run `ollama pull qwen3:8b` first) | qwen3:8b (local, Ollama) |
-| `openai` | Any OpenAI-compatible API (OpenAI, Groq, OpenRouter, LM Studio, vLLM...): `FLYBRAIN_OPENAI_BASE_URL` (e.g. `https://api.openai.com/v1`), `FLYBRAIN_OPENAI_API_KEY`, `FLYBRAIN_OPENAI_MODEL` | <model> (OpenAI-compatible API) |
+| `local` | A model loaded in another app on this computer (LM Studio, Jan, llama.cpp server), no key: `FLYBRAIN_LOCAL_BASE_URL` (optional, must be 127.0.0.1/localhost; unset, LM Studio `:1234` and Jan `:1337` are tried), `FLYBRAIN_LOCAL_MODEL` (optional; unset, the first loaded model) | <model> (local app) |
+| `openai` | Any OpenAI-compatible API (OpenAI, Groq, OpenRouter, vLLM...): `FLYBRAIN_OPENAI_BASE_URL` (e.g. `https://api.openai.com/v1`), `FLYBRAIN_OPENAI_API_KEY`, `FLYBRAIN_OPENAI_MODEL` | <model> (OpenAI-compatible API) |
 | `keyword` | Nothing. Uses the English and Thai word lists under `keywords:` (and the Thai `keyword_guards:`) in `config/channels.yaml` | keywords |
 
-`FLYBRAIN_TRANSLATOR` picks one. The default, `auto`, checks once at startup and uses Claude if `ANTHROPIC_API_KEY` is set. Otherwise it uses Ollama if it answers within 2 s and has the model, then `openai` if its three settings are set, and keywords last. Set `claude`, `ollama`, `openai` or `keyword` to force one.
+`FLYBRAIN_TRANSLATOR` picks one. The default, `auto`, checks once at startup and uses Claude if `ANTHROPIC_API_KEY` is set. Otherwise it uses Ollama if it answers within 2 s and has the model, then a local AI app with a model loaded, then `openai` if its three settings are set, and keywords last. Set `claude`, `ollama`, `local`, `openai` or `keyword` to force one.
 
 If the chosen backend fails for a message (no key, server down, HTTP error), that message falls back to keywords. The card then says "translated by keywords (fallback: <reason>)".
+
+#### Settings panel
+
+The gear button on both pages opens Settings: pick the translator, choose an Ollama model, pick a local AI app (LM Studio, Jan, llama.cpp), set an OpenAI-compatible API or a Claude key, and run "Test translator". Saving switches the translator at once, without a restart.
+
+- Settings are saved to `.env.flybrain.json` in the repo root (git-ignored). `FLYBRAIN_SETTINGS` sets a different path.
+- Values in that file override the environment variables above; environment variables fill in whatever the file doesn't set.
+- API keys are stored only in that file. The page never receives them back; it only shows "Key saved ✓".
+- The settings endpoints (`/api/settings...`) are meant for local use. uvicorn binds to 127.0.0.1 by default; don't expose the server on a network without adding authentication.
 
 Every backend's output is checked against the 5 senses. Unknown channels are dropped, invalid replies are retried once and then treated as "no sensory channel". So a weak model can't invent a sense. With Ollama, `qwen3:8b` takes a few seconds per message on a typical PC; the first message also loads the model.
 

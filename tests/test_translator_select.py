@@ -94,7 +94,7 @@ def test_unknown_value_raises():
 def test_claude_backend_uses_translator(monkeypatch, config):
     seen = {}
 
-    def fake(text, cfg, client=None):
+    def fake(text, cfg, client=None, env=None):
         seen["client"] = client
         return StimulusPlan([("sugar", "low")], None, source="Claude")
     monkeypatch.setattr(translator, "translate", fake)
@@ -119,7 +119,7 @@ def test_fallback_claude_without_key(config):
 
 
 def test_fallback_on_any_unavailable(monkeypatch, config):
-    def boom(text, cfg, client=None):
+    def boom(text, cfg, client=None, env=None):
         raise TranslatorUnavailable("rate limited")
     monkeypatch.setattr(translator, "translate", boom)
     plan = make_translator({"ANTHROPIC_API_KEY": "sk"}, transport=ollama_down())("hello", config)
@@ -128,7 +128,7 @@ def test_fallback_on_any_unavailable(monkeypatch, config):
 
 
 def test_fallback_reason_capped(monkeypatch, config):
-    def boom(text, cfg, client=None):
+    def boom(text, cfg, client=None, env=None):
         raise TranslatorUnavailable("x" * 300)
     monkeypatch.setattr(translator, "translate", boom)
     plan = make_translator({"ANTHROPIC_API_KEY": "sk"}, transport=ollama_down())("sugar", config)
@@ -138,7 +138,7 @@ def test_fallback_reason_capped(monkeypatch, config):
 
 
 def test_any_backend_exception_falls_back(monkeypatch, config):
-    def boom(text, cfg, client=None):
+    def boom(text, cfg, client=None, env=None):
         raise ValueError("bug in backend")
     monkeypatch.setattr(translator, "translate", boom)
     plan = make_translator({"ANTHROPIC_API_KEY": "sk"}, transport=ollama_down())("water", config)
@@ -161,3 +161,37 @@ def test_probe_has_overall_deadline():
     start = time.perf_counter()
     assert ollama.available({}, httpx.MockTransport(slow), timeout=0.3) is False
     assert time.perf_counter() - start < 1.0
+
+
+# -- display labels and env-only keys (settings panel) ---------------------------
+
+@pytest.mark.parametrize("env,label", [
+    ({"FLYBRAIN_TRANSLATOR": "keyword"}, "keywords"),
+    ({"FLYBRAIN_TRANSLATOR": "ollama", "OLLAMA_MODEL": "llama3"}, "llama3 (local, Ollama)"),
+    ({"FLYBRAIN_TRANSLATOR": "openai", **OPENAI}, "m (OpenAI-compatible API)"),
+    ({"FLYBRAIN_TRANSLATOR": "claude", "FLYBRAIN_MODEL": "claude-x"}, "Claude (claude-x)"),
+    ({"FLYBRAIN_TRANSLATOR": "claude"}, "Claude (claude-opus-5-5)"),
+])
+def test_label(env, label):
+    assert make_translator(env, transport=ollama_down()).label == label
+
+
+def test_claude_uses_key_and_model_from_env_not_process(config, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    seen = {}
+
+    class Client:
+        def __init__(self, **kw):
+            seen["init"] = kw
+            self.messages = self
+
+        def create(self, **kw):
+            seen["model"] = kw["model"]
+            from types import SimpleNamespace
+            return SimpleNamespace(content=[SimpleNamespace(
+                type="tool_use", input={"channels": [{"id": "sugar", "intensity": "low"}]})])
+    monkeypatch.setattr(translator.anthropic, "Anthropic", Client)
+    t = make_translator({"FLYBRAIN_TRANSLATOR": "claude", "ANTHROPIC_API_KEY": "sk-env",
+                         "FLYBRAIN_MODEL": "claude-x"}, transport=ollama_down())
+    assert t("sugar", config).channels == [("sugar", "low")]
+    assert seen["init"]["api_key"] == "sk-env" and seen["model"] == "claude-x"

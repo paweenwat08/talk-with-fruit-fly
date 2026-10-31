@@ -35,6 +35,16 @@ function channelById(id) {
   return channels.find((c) => c.id === id);
 }
 
+// the sense's SVG icon (icons.js); a channel without one keeps its emoji. Decorative either way.
+function senseMark(id, ch) {
+  const svg = channelIcon(id);
+  if (svg) return svg;
+  if (!ch || !ch.emoji) return null;
+  const em = el("span", "emoji", ch.emoji);
+  em.setAttribute("aria-hidden", "true");
+  return em;
+}
+
 function fmtHz(x) {
   const n = Number(x) || 0;
   return Math.abs(n) < 10 ? n.toFixed(1).replace(/\.0$/, "") : String(Math.round(n));
@@ -64,6 +74,19 @@ function makeFly() {
     g.classList.add("region-none");
   }
   return svg;
+}
+
+// the fly on its grid "specimen" panel; live: "Simulated" or "Simulating…"
+function specimen(fly, live) {
+  const panel = el("div", "specimen");
+  const bar = el("div", "spec-bar");
+  bar.setAttribute("aria-hidden", "true");
+  bar.append(el("span", null, "Specimen · D. melanogaster"), el("span", "spec-live", live));
+  const scale = el("span", "spec-scale");
+  scale.setAttribute("aria-hidden", "true");
+  scale.append(el("i"), document.createTextNode("0.5 mm"));
+  panel.append(bar, fly, scale);
+  return panel;
 }
 
 function part(svg, name) {
@@ -96,9 +119,10 @@ function applyBehaviors(svg, behaviors) {
 
 // ---------- cards ----------
 
-function addUserBubble(text, kind) {
+function addUserBubble(text, kind, iconNode) {
   const row = el("div", "msg msg-user");
   const bubble = el("div", "bubble" + (kind === "stim" ? " bubble-stim" : ""), text);
+  if (iconNode) bubble.prepend(iconNode, document.createTextNode(" "));
   row.append(bubble);
   thread.append(row);
 }
@@ -118,10 +142,28 @@ function showThinking(card, text) {
   card.setAttribute("aria-busy", "true");
   const fly = makeFly();
   fly.setAttribute("aria-label", "Fly illustration: waiting for the simulation");
-  card.append(fly);
+  card.append(specimen(fly, "Simulating…"));
   const status = el("p", "status");
   status.append(el("span", "dots", ""), document.createTextNode(text));
   card.append(status);
+}
+
+// ---------- plain-words summary ----------
+// One short everyday-language line per result, from the same readouts shown below it.
+
+const BEHAVIOR_WORDS = {
+  feeding: { up: "It wants to eat.", suppressed: "It wants to eat, but the bitter taste holds it back." },
+  antennal_grooming: { up: "It cleans its antennae." },
+  escape: { up: "It gets ready to fly away." },
+};
+
+function plainSummary(behaviors) {
+  const box = el("div", "plain-summary");
+  const active = (behaviors || []).filter((b) => b.state !== "none");
+  const lines = active.map((b) => (BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
+    b.label + (b.state === "up" ? " switched on." : " was held back."));
+  box.append(el("p", null, lines.length ? lines.join(" ") : "No visible reaction."));
+  return box;
 }
 
 // translation.source names the translator ("qwen3:8b (local, Ollama)"); chips have none.
@@ -136,11 +178,8 @@ function translationChips(translation) {
   for (const c of translation.channels || []) {
     const ch = channelById(c.id);
     const li = el("li", "chip chip-static");
-    if (ch && ch.emoji) {
-      const em = el("span", "emoji", ch.emoji);
-      em.setAttribute("aria-hidden", "true");
-      li.append(em, document.createTextNode(" "));
-    }
+    const mark = senseMark(c.id, ch);
+    if (mark) li.append(mark, document.createTextNode(" "));
     li.append(document.createTextNode(c.id + " · " + c.intensity));
     list.append(li);
   }
@@ -150,12 +189,12 @@ function translationChips(translation) {
 
 function behaviorLine(b) {
   const p = el("p", "behavior behavior-" + b.state);
-  const label = el("strong", null, b.label);
-  p.append(label);
-  if (b.state === "suppressed") p.append(el("span", "tag tag-suppressed", "suppressed"));
+  const name = el("span", "behavior-name");
+  name.append(el("strong", null, b.label),
+    el("span", "tag tag-" + b.state, b.state === "up" ? "active" : "suppressed"));
   const parts = (b.readout || []).map((r) =>
-    r.name + " " + fmtHz(r.rate_hz) + " ± " + fmtHz(r.std_hz) + " Hz (baseline " + fmtHz(r.baseline_hz) + ")");
-  p.append(document.createTextNode(" · " + parts.join(", ")));
+    r.name + " " + fmtHz(r.rate_hz) + " ± " + fmtHz(r.std_hz) + " Hz · baseline " + fmtHz(r.baseline_hz));
+  p.append(name, el("span", "behavior-data", parts.join(", ")));
   return p;
 }
 
@@ -238,9 +277,9 @@ function examplePrompts() {
     const li = el("li");
     const btn = el("button", "chip chip-example");
     btn.type = "button";
-    const em = el("span", "emoji", ch.emoji);
-    em.setAttribute("aria-hidden", "true");
-    btn.append(em, document.createTextNode(" " + ch.example));
+    const mark = senseMark(ch.id, ch);
+    if (mark) btn.append(mark);
+    btn.append(document.createTextNode(" " + ch.example));
     btn.addEventListener("click", () => sendMessage(ch.example));
     li.append(btn);
     ul.append(li);
@@ -282,7 +321,8 @@ function renderBody(response, card) {
   card.replaceChildren();
   card.removeAttribute("aria-busy");
   const fly = makeFly();
-  card.append(fly);
+  const panel = specimen(fly, "Simulated");
+  card.append(panel);
 
   const translation = res.translation || { channels: [], unmapped: null };
 
@@ -293,6 +333,7 @@ function renderBody(response, card) {
       "Something went wrong: " + reason + (/[.!?…]$/.test(reason) ? "" : ".")));
     card.append(el("p", "hint", "The channel chips below the thread still work: they stimulate the brain directly, without the AI translator."));
     fly.setAttribute("aria-label", "Fly illustration: no result");
+    panel.querySelector(".spec-live").textContent = "No result";
     return card;
   }
 
@@ -304,6 +345,7 @@ function renderBody(response, card) {
     card.append(el("p", "hint", "The model only has the inputs below. Try one of these:"));
     card.append(examplePrompts());
     fly.setAttribute("aria-label", "Fly illustration: nothing sensed");
+    panel.querySelector(".spec-live").textContent = "Nothing sensed";
     return card;
   }
 
@@ -314,6 +356,7 @@ function renderBody(response, card) {
   }
 
   applyBehaviors(fly, res.reading.behaviors || []);
+  card.append(plainSummary(res.reading.behaviors));
   card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
     for (const n of res.notes) card.append(el("p", "note", n));
@@ -391,7 +434,7 @@ function sendMessage(text) {
 function stimulate(ch) {
   if (busy) return;
   const intensity = ch.chip_intensity || "med";
-  addUserBubble((ch.emoji ? ch.emoji + " " : "") + ch.label + " · " + intensity, "stim");
+  addUserBubble(ch.label + " · " + intensity, "stim", senseMark(ch.id, ch));
   post("/api/stimulate", { channels: [{ id: ch.id, intensity }] }, newCard(), false);
 }
 
@@ -433,9 +476,9 @@ async function loadChannels() {
   for (const ch of channels) {
     const btn = el("button", "chip chip-channel");
     btn.type = "button";
-    const em = el("span", "emoji", ch.emoji);
-    em.setAttribute("aria-hidden", "true");
-    btn.append(em, document.createTextNode(" " + ch.label));
+    const mark = senseMark(ch.id, ch);
+    if (mark) btn.append(mark);
+    btn.append(document.createTextNode(" " + ch.label));
     if (ch.note) btn.title = ch.note;
     btn.addEventListener("click", () => stimulate(ch));
     chipsBox.append(btn);
