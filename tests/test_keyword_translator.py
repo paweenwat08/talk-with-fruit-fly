@@ -50,6 +50,11 @@ def ids(plan):
     ("not bitter, sweet", ["sugar"]),
     ("no coffee. just juice", ["sugar"]),
     ("ลมแรง", ["antenna_touch"]),
+    ("hello little fly", ["hearing"]),
+    ("what's your name?", ["hearing"]),
+    ("let me sing you a song", ["hearing"]),
+    ("สวัสดีจ้ะ", ["hearing"]),
+    ("hi, here is some honey", ["hearing", "sugar"]),
     ("I don't like candy but here is water", ["water"]),
 ])
 def test_channels(config, text, expected):
@@ -86,7 +91,7 @@ def test_cue_applies_to_whole_message(config):
 
 def test_source_label(config):
     assert keyword.translate("sugar", config).source == "keywords · fixed strength"
-    assert keyword.translate("hello", config).source == "keywords"
+    assert keyword.translate("how do you feel?", config).source == "keywords"
 
 
 def test_disabled_channel_never_returned(config):

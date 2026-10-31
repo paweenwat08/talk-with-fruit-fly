@@ -273,14 +273,13 @@ def test_floor_shows_level_actually_sent():
 
 def test_feelings_only_skips_simulation():
     sim = Sim()
-    plan = StimulusPlan([], None, feelings=[("bad", 85), ("sweet", 10)])
-    out = _svc(sim, lambda t, c: plan).talk("I feel bad")
+    plan = StimulusPlan([], None, feelings=[("hunger", 85), ("sweet", 10)])
+    out = _svc(sim, lambda t, c: plan).talk("I'm starving")
     assert len(sim.calls) == 1  # the baseline only
     assert out["reading"] is None and out["error"] is None
     assert out["translation"]["unmapped"] is None
     assert out["translation"]["feelings"] == [
-        {"id": "bad", "label": "Bad", "percent": 85, "sends": None,
-         "teach": {"word": None, "signal": "punishment", "pairings": 6}},
+        {"id": "hunger", "label": "Hunger", "percent": 85, "sends": None},
         {"id": "sweet", "label": "Sweet craving", "percent": 10, "sends": "not sent (under 15%)"}]
 
 

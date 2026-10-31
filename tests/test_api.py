@@ -256,7 +256,7 @@ def test_lab_init_failure_keeps_chat_and_503s_lab(monkeypatch, tmp_path, stub):
     monkeypatch.setattr(api, "WEIGHTS_NPZ", tmp_path / "w.npz")
     monkeypatch.setattr(api, "NEURON_INDEX", tmp_path / "i.parquet")
     monkeypatch.setattr(weights_mod, "load_weights", lambda *a, **k: SimpleNamespace(index_of={}))
-    monkeypatch.setattr(channels, "load_config", lambda *a, **k: SimpleNamespace(channels=dict.fromkeys(("sugar", "water", "bitter", "antenna_touch", "looming"))))
+    monkeypatch.setattr(channels, "load_config", lambda *a, **k: SimpleNamespace(channels=dict.fromkeys(("sugar", "water", "bitter", "antenna_touch", "looming", "hearing"))))
     monkeypatch.setattr(service_mod, "FlyService", lambda *a, **k: stub)
 
     def boom(*a, **k):

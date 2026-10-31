@@ -157,12 +157,14 @@ const BEHAVIOR_WORDS = {
   escape: { up: "It gets ready to fly away." },
 };
 
-function plainSummary(behaviors) {
+// `heard`: the plan sent the hearing channel, so a still fly still got the message
+function plainSummary(behaviors, heard) {
   const box = el("div", "plain-summary");
   const active = (behaviors || []).filter((b) => b.state !== "none");
   const lines = active.map((b) => (BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
     b.label + (b.state === "up" ? " switched on." : " was held back."));
-  box.append(el("p", null, lines.length ? lines.join(" ") : "No visible reaction."));
+  const none = heard ? "The fly heard you, but didn't move." : "No visible reaction.";
+  box.append(el("p", null, lines.length ? lines.join(" ") : none));
   return box;
 }
 
@@ -467,7 +469,7 @@ function renderBody(response, card) {
   }
 
   applyBehaviors(fly, res.reading.behaviors || []);
-  card.append(plainSummary(res.reading.behaviors));
+  card.append(plainSummary(res.reading.behaviors, (translation.channels || []).some((c) => c.id === "hearing")));
   card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
     for (const n of res.notes) card.append(el("p", "note", n));

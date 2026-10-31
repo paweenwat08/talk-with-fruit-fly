@@ -157,6 +157,16 @@ def test_antenna_touch_drives_adn1(brain):
 
 
 @pytest.mark.slow
+def test_hearing_is_heard_without_startle(brain):
+    """Hearing (every level is the same gentle rate) reaches the brain but triggers no behavior."""
+    talk = brain["run"](("hearing", "high"))
+    for bid, b in brain["config"].behaviors.items():
+        hz, base = brain["report"]("hearing high", bid, talk)
+        assert hz < base + b.threshold_hz, bid
+    assert int((talk.mean_hz - brain["baseline"].mean_hz > 10).sum()) > 100
+
+
+@pytest.mark.slow
 def test_looming_reports(brain):
     """Informational only (spec success criterion 4): never fails."""
     try:

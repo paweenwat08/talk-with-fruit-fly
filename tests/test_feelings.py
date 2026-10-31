@@ -7,7 +7,7 @@ from flybrain import feelings
 from flybrain.models import Channel, Config, StimulusPlan
 
 FEELINGS_YAML = Path(__file__).resolve().parents[1] / "config" / "feelings.yaml"
-ALL_CHANNELS = ("sugar", "water", "bitter", "antenna_touch", "looming")
+ALL_CHANNELS = ("sugar", "water", "bitter", "antenna_touch", "looming", "hearing")
 
 
 def _ch(cid):
@@ -49,7 +49,7 @@ def test_clean_sorts_by_percent_descending(config):
 
 def test_to_channels(config):
     felt = [("bad", 85), ("fear", 72), ("disgust", 40), ("sweet", 10)]
-    assert feelings.to_channels(felt, config) == [("looming", "high"), ("bitter", "med")]
+    assert feelings.to_channels(felt, config) == [("bitter", "med"), ("looming", "high")]  # capped bad < disgust
 
 
 def test_to_channels_stronger_feeling_wins_a_shared_channel(config):
@@ -66,7 +66,9 @@ def test_load_real_file():
     loaded = feelings.load_feelings(FEELINGS_YAML, ALL_CHANNELS)
     assert {f.id: f.channel for f in loaded.values()} == {
         "sweet": "sugar", "thirst": "water", "disgust": "bitter", "fear": "looming", "touch": "antenna_touch",
-        "good": None, "bad": None, "hunger": None}
+        "voice": "hearing", "good": "sugar", "bad": "bitter", "hunger": None}
+    assert {f.id for f in loaded.values() if f.max_level} == {"good", "bad"}
+    assert loaded["good"].max_level == "low" and loaded["bad"].max_level == "low"
     assert loaded["sweet"].label == "Sweet craving"
     assert loaded["hunger"].meaning == "being hungry or starving"
 
@@ -76,6 +78,19 @@ def test_load_unknown_channel_fails(tmp_path):
     bad.write_text("feelings:\n  - {id: smelly, label: Smelly, meaning: m, channel: smell}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="smell"):
         feelings.load_feelings(bad, ALL_CHANNELS)
+
+
+def test_load_bad_max_level_fails(tmp_path):
+    bad = tmp_path / "f.yaml"
+    bad.write_text("feelings:\n  - {id: good, label: Good, meaning: m, channel: sugar, max_level: huge}\n",
+                   encoding="utf-8")
+    with pytest.raises(ValueError, match="good"):
+        feelings.load_feelings(bad, ALL_CHANNELS)
+
+
+def test_to_channels_caps_at_max_level(config):
+    assert feelings.to_channels([("good", 100), ("bad", 50)], config) == [("sugar", "low"), ("bitter", "low")]
+    assert feelings.to_channels([("good", 100), ("sweet", 80)], config) == [("sugar", "high")]
 
 
 def test_load_duplicate_id_fails(tmp_path):
@@ -88,10 +103,9 @@ def test_load_duplicate_id_fails(tmp_path):
 
 def test_describe_sends_actual_level(config):
     plan = StimulusPlan(channels=[("looming", "high")], unmapped=None,
-                        feelings=[("bad", 85), ("fear", 20), ("sweet", 10)])
+                        feelings=[("hunger", 85), ("fear", 20), ("sweet", 10)])
     assert feelings.describe(plan, config) == [
-        {"id": "bad", "label": "Bad", "percent": 85, "sends": None,
-         "teach": {"word": None, "signal": "punishment", "pairings": 6}},
+        {"id": "hunger", "label": "Hunger", "percent": 85, "sends": None},
         {"id": "fear", "label": "Fear", "percent": 20, "sends": "looming · high"},
         {"id": "sweet", "label": "Sweet craving", "percent": 10, "sends": "not sent (under 15%)"},
     ]

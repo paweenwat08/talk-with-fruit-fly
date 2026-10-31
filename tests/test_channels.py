@@ -143,7 +143,7 @@ def test_real_config_loads():
     index_of = {int(r): i for i, r in enumerate(ids)}
     config = load_config(REAL_CONFIG, index_of)
     print("disabled:", config.disabled)
-    for cid in ("sugar", "bitter"):
+    for cid in ("sugar", "bitter", "hearing"):
         assert cid in config.channels
     assert "feeding" in config.behaviors
     if "antenna_touch" in config.channels:

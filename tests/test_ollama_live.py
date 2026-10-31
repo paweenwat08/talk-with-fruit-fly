@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from flybrain.channels import load_config
+from flybrain.feelings import load_feelings
 from flybrain.translators import ollama
 
 pytestmark = pytest.mark.live
@@ -31,7 +32,9 @@ def config():
         pytest.skip(f"Ollama with {MODEL} not answering at {HOST}")
     raw = yaml.safe_load(REAL_CONFIG.read_text(encoding="utf-8"))
     ids = [int(i) for e in raw["channels"].values() for i in e["root_ids"]]
-    return load_config(REAL_CONFIG, {i: n for n, i in enumerate(ids)})
+    cfg = load_config(REAL_CONFIG, {i: n for n, i in enumerate(ids)})
+    cfg.feelings = load_feelings(REAL_CONFIG.parent / "feelings.yaml", cfg.channels)
+    return cfg
 
 
 @pytest.mark.parametrize("text,expected", [
@@ -48,5 +51,5 @@ def test_live_ollama(config, text, expected):
     start = time.perf_counter()
     plan = ollama.translate(text, config, env={"OLLAMA_HOST": HOST, "OLLAMA_MODEL": MODEL})
     took = time.perf_counter() - start
-    print(f"\n[{took:5.1f}s] {text!r} -> {plan.channels} unmapped={plan.unmapped!r} source={plan.source!r}")
-    assert {c for c, _ in plan.channels} == expected
+    print(f"\n[{took:5.1f}s] {ascii(text)} -> {plan.channels} unmapped={plan.unmapped!r}")
+    assert {c for c, _ in plan.channels} - {"hearing"} == expected  # any message may also be "heard"

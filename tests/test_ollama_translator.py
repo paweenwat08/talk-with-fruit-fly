@@ -16,7 +16,8 @@ def _ch(cid):
 
 @pytest.fixture
 def config():
-    return with_feelings(Config(channels={"sugar": _ch("sugar"), "water": _ch("water")}, behaviors={}, disabled={}))
+    return with_feelings(Config(channels={"sugar": _ch("sugar"), "water": _ch("water"), "bitter": _ch("bitter")},
+                                behaviors={}, disabled={}))
 
 
 class Fake:
@@ -55,7 +56,7 @@ def test_request_body(config):
     assert body["think"] is False and body["stream"] is False
     assert body["options"] == {"temperature": 0}
     assert body["model"] == "qwen3:8b"
-    assert body["format"]["properties"]["feelings"]["items"]["properties"]["id"]["enum"] == ["sweet", "thirst", "good", "bad", "hunger"]
+    assert body["format"]["properties"]["feelings"]["items"]["properties"]["id"]["enum"] == ["sweet", "thirst", "disgust", "good", "bad", "hunger"]
     system, user = body["messages"]
     assert system["role"] == "system" and "Respond only with JSON matching the schema" in system["content"]
     assert "tool" not in system["content"]
