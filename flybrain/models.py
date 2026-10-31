@@ -43,11 +43,20 @@ class Behavior:
 
 
 @dataclass
+class Feeling:
+    id: str
+    label: str
+    meaning: str  # given to the AI translators
+    channel: str | None  # the sense it sends, or None: "the fly can't feel this yet"
+
+
+@dataclass
 class Config:
     channels: dict  # id -> Channel
     behaviors: dict  # id -> Behavior
     disabled: dict  # id -> reason
     keyword_guards: dict = field(default_factory=dict)  # {"th": [str]}: words that contain a keyword but mean nothing
+    feelings: dict = field(default_factory=dict)  # id -> Feeling (config/feelings.yaml)
 
 
 @dataclass
@@ -71,6 +80,7 @@ class StimulusPlan:
     channels: list  # [(channel_id, intensity)], intensity in low|med|high
     unmapped: str | None  # part of the message no channel covers, if any
     source: str | None = None  # display name of the translator that made it (None for chips)
+    feelings: list = field(default_factory=list)  # [(feeling_id, percent 0-100)], strongest first
 
 
 @dataclass

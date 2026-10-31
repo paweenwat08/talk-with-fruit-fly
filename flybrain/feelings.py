@@ -1,0 +1,95 @@
+"""Feelings: the visible middle layer between a message and the fly's senses.
+
+A translator names feelings with a strength (percent); this module checks them against the fixed
+list (config/feelings.yaml) and turns each into the sense it sends, if any. The fly never sees a
+feeling, only the senses derived here."""
+from pathlib import Path
+
+import yaml
+
+from flybrain.models import Config, Feeling, StimulusPlan
+
+MIN_SENT = 15                 # weaker feelings are shown but not sent
+KEYWORD_PERCENT = 50          # the keyword translator can't tell strength
+CHIP_PERCENT = {"low": 25, "med": 55, "high": 85}  # a chip's level, as a bar
+_LEVELS = ((70, "high"), (40, "med"), (MIN_SENT, "low"))
+_ORDER = {"low": 0, "med": 1, "high": 2}
+
+__all__ = ["Feeling", "MIN_SENT", "KEYWORD_PERCENT", "CHIP_PERCENT", "load_feelings", "clean", "level",
+           "to_channels", "for_channel", "describe"]
+
+
+def load_feelings(path, channel_ids) -> dict[str, Feeling]:
+    """The feeling list; a channel that isn't a known channel id, or a repeated id, is an error."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    out: dict[str, Feeling] = {}
+    for entry in data.get("feelings") or []:
+        fid = entry.get("id")
+        channel = entry.get("channel")
+        if not fid or not entry.get("label") or not entry.get("meaning"):
+            raise ValueError(f"feeling {fid!r} needs id, label and meaning")
+        if fid in out:
+            raise ValueError(f"feeling '{fid}' is listed twice")
+        if channel is not None and channel not in channel_ids:
+            raise ValueError(f"feeling '{fid}' sends unknown channel '{channel}'")
+        out[fid] = Feeling(fid, entry["label"], entry["meaning"], channel)
+    return out
+
+
+def clean(items, config: Config) -> list[tuple[str, int]]:
+    """Known feelings with a numeric percent (rounded, clamped to 0-100), one per id (the higher
+    kept), strongest first. Anything else is dropped."""
+    best: dict[str, int] = {}
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        fid, pct = item.get("id"), item.get("percent")
+        if not isinstance(fid, str) or fid not in config.feelings:
+            continue
+        if isinstance(pct, bool) or not isinstance(pct, (int, float)):
+            continue
+        pct = max(0, min(100, round(pct)))
+        best[fid] = max(pct, best.get(fid, pct))
+    return sorted(best.items(), key=lambda kv: -kv[1])
+
+
+def level(percent: int) -> str | None:
+    for floor, name in _LEVELS:
+        if percent >= floor:
+            return name
+    return None
+
+
+def to_channels(felt, config: Config) -> list[tuple[str, str]]:
+    """The senses the feelings send: one per channel, the stronger feeling's level wins."""
+    out: dict[str, str] = {}
+    for fid, pct in felt:
+        f = config.feelings.get(fid)
+        lv = level(pct)
+        if f is None or f.channel is None or lv is None:
+            continue
+        if f.channel not in out or _ORDER[lv] > _ORDER[out[f.channel]]:
+            out[f.channel] = lv
+    return list(out.items())
+
+
+def for_channel(config: Config, channel_id: str) -> str | None:
+    return next((f.id for f in config.feelings.values() if f.channel == channel_id), None)
+
+
+def describe(plan: StimulusPlan, config: Config) -> list[dict]:
+    """One bar per feeling; `sends` names the level actually in the plan (after any floors)."""
+    sent = dict(plan.channels)
+    out = []
+    for fid, pct in plan.feelings:
+        f = config.feelings.get(fid)
+        if f is None:
+            continue
+        if f.channel is None:
+            sends = None
+        elif f.channel in sent:
+            sends = f"{f.channel} · {sent[f.channel]}"
+        else:
+            sends = f"not sent (under {MIN_SENT}%)"
+        out.append({"id": fid, "label": f.label, "percent": pct, "sends": sends})
+    return out

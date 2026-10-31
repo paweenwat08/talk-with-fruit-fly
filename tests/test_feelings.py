@@ -1,0 +1,96 @@
+from pathlib import Path
+
+import pytest
+
+from conftest import with_feelings
+from flybrain import feelings
+from flybrain.models import Channel, Config, StimulusPlan
+
+FEELINGS_YAML = Path(__file__).resolve().parents[1] / "config" / "feelings.yaml"
+ALL_CHANNELS = ("sugar", "water", "bitter", "antenna_touch", "looming")
+
+
+def _ch(cid):
+    return Channel(id=cid, label=cid, emoji="x", example="e", meaning="m", root_ids=[1],
+                   rates_hz={"low": 50.0, "med": 100.0, "high": 200.0}, citation="c")
+
+
+@pytest.fixture
+def config():
+    return with_feelings(Config(channels={c: _ch(c) for c in ALL_CHANNELS}, behaviors={}, disabled={}))
+
+
+@pytest.mark.parametrize("percent,level", [(0, None), (14, None), (15, "low"), (39, "low"), (40, "med"),
+                                           (69, "med"), (70, "high"), (100, "high")])
+def test_level_boundaries(percent, level):
+    assert feelings.level(percent) == level
+
+
+def test_clean_drops_unknown_and_merges(config):
+    items = [{"id": "fear", "percent": 40}, {"id": "fear", "percent": 72}, {"id": "lonely", "percent": 90}]
+    assert feelings.clean(items, config) == [("fear", 72)]
+
+
+def test_clean_clamps_and_rounds(config):
+    items = [{"id": "fear", "percent": 150}, {"id": "bad", "percent": -5}, {"id": "sweet", "percent": 72.6}]
+    assert feelings.clean(items, config) == [("fear", 100), ("sweet", 73), ("bad", 0)]
+
+
+def test_clean_rejects_non_numbers(config):
+    items = [{"id": "fear", "percent": "72"}, {"id": "bad", "percent": True}, {"id": "sweet"},
+             "not a dict", {"id": 3, "percent": 50}]
+    assert feelings.clean(items, config) == []
+
+
+def test_clean_sorts_by_percent_descending(config):
+    items = [{"id": "touch", "percent": 20}, {"id": "bad", "percent": 85}, {"id": "fear", "percent": 72}]
+    assert feelings.clean(items, config) == [("bad", 85), ("fear", 72), ("touch", 20)]
+
+
+def test_to_channels(config):
+    felt = [("bad", 85), ("fear", 72), ("disgust", 40), ("sweet", 10)]
+    assert feelings.to_channels(felt, config) == [("looming", "high"), ("bitter", "med")]
+
+
+def test_to_channels_stronger_feeling_wins_a_shared_channel(config):
+    config.feelings["dread"] = feelings.Feeling("dread", "Dread", "m", "looming")
+    assert feelings.to_channels([("dread", 20), ("fear", 72)], config) == [("looming", "high")]
+
+
+def test_for_channel(config):
+    assert feelings.for_channel(config, "looming") == "fear"
+    assert feelings.for_channel(config, "nothing") is None
+
+
+def test_load_real_file():
+    loaded = feelings.load_feelings(FEELINGS_YAML, ALL_CHANNELS)
+    assert {f.id: f.channel for f in loaded.values()} == {
+        "sweet": "sugar", "thirst": "water", "disgust": "bitter", "fear": "looming", "touch": "antenna_touch",
+        "good": None, "bad": None, "hunger": None}
+    assert loaded["sweet"].label == "Sweet craving"
+    assert loaded["hunger"].meaning == "being hungry or starving"
+
+
+def test_load_unknown_channel_fails(tmp_path):
+    bad = tmp_path / "f.yaml"
+    bad.write_text("feelings:\n  - {id: smelly, label: Smelly, meaning: m, channel: smell}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="smell"):
+        feelings.load_feelings(bad, ALL_CHANNELS)
+
+
+def test_load_duplicate_id_fails(tmp_path):
+    bad = tmp_path / "f.yaml"
+    bad.write_text("feelings:\n  - {id: fear, label: A, meaning: m, channel: looming}\n"
+                   "  - {id: fear, label: B, meaning: m, channel: null}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="fear"):
+        feelings.load_feelings(bad, ALL_CHANNELS)
+
+
+def test_describe_sends_actual_level(config):
+    plan = StimulusPlan(channels=[("looming", "high")], unmapped=None,
+                        feelings=[("bad", 85), ("fear", 20), ("sweet", 10)])
+    assert feelings.describe(plan, config) == [
+        {"id": "bad", "label": "Bad", "percent": 85, "sends": None},
+        {"id": "fear", "label": "Fear", "percent": 20, "sends": "looming · high"},
+        {"id": "sweet", "label": "Sweet craving", "percent": 10, "sends": "not sent (under 15%)"},
+    ]

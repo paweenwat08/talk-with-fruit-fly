@@ -1,0 +1,37 @@
+# Feelings a translator may find in a message, and what each one sends to the fly brain.
+# `channel` is a channel id from channels.yaml, or null: shown on the card as "the fly can't feel
+# this yet" and never sent. `meaning` is given to the AI translators to choose with.
+# Percent -> level (flybrain/feelings.py): under 15 not sent, 15-39 low, 40-69 med, 70-100 high.
+feelings:
+  - id: sweet
+    label: Sweet craving
+    meaning: wanting or enjoying something sweet or tasty
+    channel: sugar
+  - id: thirst
+    label: Thirst
+    meaning: wanting to drink; water, wetness
+    channel: water
+  - id: disgust
+    label: Disgust
+    meaning: something tastes bad, rotten or poisonous
+    channel: bitter
+  - id: fear
+    label: Fear
+    meaning: danger, a threat, something coming at you
+    channel: looming
+  - id: touch
+    label: Touch
+    meaning: being touched, poked, brushed, wind
+    channel: antenna_touch
+  - id: good
+    label: Good
+    meaning: pleasant, loving or rewarding in general
+    channel: null
+  - id: bad
+    label: Bad
+    meaning: unpleasant, sad or harmful in general
+    channel: null
+  - id: hunger
+    label: Hunger
+    meaning: being hungry or starving
+    channel: null
