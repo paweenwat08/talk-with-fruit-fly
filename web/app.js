@@ -171,9 +171,14 @@ function translationLabel(translation) {
   return translation.source ? "translated by " + translation.source : "Stimulus";
 }
 
+// who translated, then one bar per feeling (feelings.js); sense chips only when there are no feelings
 function translationChips(translation) {
   const wrap = el("div", "translation");
   wrap.append(el("span", "translation-label", translationLabel(translation)));
+  if ((translation.feelings || []).length) {
+    wrap.append(feelingBars(translation.feelings));
+    return wrap;
+  }
   const list = el("ul", "chip-list");
   for (const c of translation.channels || []) {
     const ch = channelById(c.id);
@@ -334,6 +339,15 @@ function renderBody(response, card) {
     card.append(el("p", "hint", "The channel chips below the thread still work: they stimulate the brain directly, without the AI translator."));
     fly.setAttribute("aria-label", "Fly illustration: no result");
     panel.querySelector(".spec-live").textContent = "No result";
+    return card;
+  }
+
+  if (res.reading == null && (translation.feelings || []).length) {
+    card.className = "card card-feelings-only";
+    card.append(el("p", "status", "Your words had feelings, but none a fly can feel yet, so nothing was sent to its brain."));
+    card.append(translationChips(translation));
+    fly.setAttribute("aria-label", "Fly illustration: nothing sent");
+    panel.querySelector(".spec-live").textContent = "Nothing sent";
     return card;
   }
 
