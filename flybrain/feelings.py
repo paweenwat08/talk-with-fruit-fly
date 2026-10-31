@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from flybrain.models import Config, Feeling, StimulusPlan
+from flybrain.words import MAX_WORD, norm_text
 
 MIN_SENT = 15                 # weaker feelings are shown but not sent
 KEYWORD_PERCENT = 50          # the keyword translator can't tell strength
@@ -95,7 +96,24 @@ def describe(plan: StimulusPlan, config: Config) -> list[dict]:
             sends = f"{f.channel} · {sent[f.channel]}"
         else:
             sends = f"not sent (under {MIN_SENT}%)"
-        out.append({"id": fid, "label": f.label, "percent": pct, "sends": sends})
+        item = {"id": fid, "label": f.label, "percent": pct, "sends": sends}
+        teach = teaching(fid, pct)
+        if teach:
+            item["teach"] = {"word": plan.feeling_words.get(fid), **teach}
+        out.append(item)
+    return out
+
+
+def clean_words(items, felt) -> dict[str, str]:
+    """The word the AI says carries each kept Good/Bad feeling (normalized); others are ignored."""
+    kept = {fid for fid, _ in felt}
+    out: dict[str, str] = {}
+    for item in items or []:
+        if not isinstance(item, dict) or item.get("id") not in TEACH_SIGNAL or item.get("id") not in kept:
+            continue
+        word = item.get("word")
+        if isinstance(word, str) and word.strip() and len(word.strip()) <= MAX_WORD:
+            out[item["id"]] = norm_text(word.strip())
     return out
 
 

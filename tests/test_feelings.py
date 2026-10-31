@@ -90,7 +90,8 @@ def test_describe_sends_actual_level(config):
     plan = StimulusPlan(channels=[("looming", "high")], unmapped=None,
                         feelings=[("bad", 85), ("fear", 20), ("sweet", 10)])
     assert feelings.describe(plan, config) == [
-        {"id": "bad", "label": "Bad", "percent": 85, "sends": None},
+        {"id": "bad", "label": "Bad", "percent": 85, "sends": None,
+         "teach": {"word": None, "signal": "punishment", "pairings": 6}},
         {"id": "fear", "label": "Fear", "percent": 20, "sends": "looming · high"},
         {"id": "sweet", "label": "Sweet craving", "percent": 10, "sends": "not sent (under 15%)"},
     ]
@@ -110,3 +111,20 @@ def test_clean_drops_zero_percent(config):
 ])
 def test_teaching(fid, percent, expected):
     assert feelings.teaching(fid, percent) == expected
+
+
+def test_clean_words_only_good_and_bad(config):
+    items = [{"id": "bad", "percent": 85, "word": "Die"}, {"id": "hunger", "percent": 60, "word": "starve"},
+             {"id": "good", "percent": 40, "word": ""}, {"id": "fear", "percent": 50, "word": 7}]
+    felt = feelings.clean(items, config)
+    assert feelings.clean_words(items, felt) == {"bad": "die"}
+    long = [{"id": "bad", "percent": 85, "word": "x" * 41}]
+    assert feelings.clean_words(long, feelings.clean(long, config)) == {}
+
+
+def test_describe_adds_teach(config):
+    plan = StimulusPlan(channels=[], unmapped=None, feelings=[("fear", 90), ("bad", 85), ("good", 10)],
+                        feeling_words={"bad": "die"})
+    out = {d["id"]: d for d in feelings.describe(plan, config)}
+    assert out["bad"]["teach"] == {"word": "die", "signal": "punishment", "pairings": 6}
+    assert "teach" not in out["good"] and "teach" not in out["fear"]

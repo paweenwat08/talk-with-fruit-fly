@@ -91,7 +91,7 @@ def test_unmapped_skips_simulation():
     out = svc.talk("hi")
     assert len(sim.calls) == 1
     assert out["reading"] is None and out["sim_info"] is None and out["error"] is None
-    assert out["translation"] == {"channels": [], "unmapped": "blah", "source": None, "feelings": []}
+    assert out["translation"] == {"channels": [], "unmapped": "blah", "source": None, "feelings": [], "words": []}
 
 
 def test_cache_hit():
@@ -279,5 +279,26 @@ def test_feelings_only_skips_simulation():
     assert out["reading"] is None and out["error"] is None
     assert out["translation"]["unmapped"] is None
     assert out["translation"]["feelings"] == [
-        {"id": "bad", "label": "Bad", "percent": 85, "sends": None},
+        {"id": "bad", "label": "Bad", "percent": 85, "sends": None,
+         "teach": {"word": None, "signal": "punishment", "pairings": 6}},
         {"id": "sweet", "label": "Sweet craving", "percent": 10, "sends": "not sent (under 15%)"}]
+
+
+def test_talk_keeps_real_word_drops_invented():
+    plan = StimulusPlan([], None, feelings=[("bad", 85), ("good", 60)], feeling_words={"bad": "die", "good": "pizza"})
+    out = _svc(Sim(), lambda t, c: plan).talk("Your friends DIE")
+    teach = {f["id"]: f["teach"] for f in out["translation"]["feelings"]}
+    assert teach["bad"]["word"] == "die" and teach["good"]["word"] is None
+    assert out["translation"]["words"] == ["your", "friends", "die"]
+
+
+def test_two_teach_rows():
+    plan = StimulusPlan([], None, feelings=[("bad", 85), ("good", 60)], feeling_words={"bad": "die", "good": "friends"})
+    out = _svc(Sim(), lambda t, c: plan).talk("friends die")
+    assert [f["teach"]["word"] for f in out["translation"]["feelings"]] == ["die", "friends"]
+
+
+def test_no_teach_no_words():
+    plan = StimulusPlan([("looming", "high")], None, feelings=[("fear", 80)])
+    out = _svc(Sim(), lambda t, c: plan).talk("a shadow")
+    assert out["translation"]["words"] == []

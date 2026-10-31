@@ -29,6 +29,8 @@ def _system_prompt(config: Config) -> str:
         "- Use only the feelings listed above; never invent one.\n"
         "- Give each feeling you use a percent from 0 to 100 for how strongly the message expresses "
         "it; leave out feelings it doesn't express.\n"
+        "- For good and bad only, also give `word`: the single word from the message that carries "
+        "that feeling, exactly as written.\n"
         "- If none of the feelings apply, return no feelings and set `unmapped` to a short reason.\n"
         "- Respond only by calling the " + TOOL_NAME + " tool."
     )
@@ -48,6 +50,7 @@ def _tool(config: Config) -> dict:
                         "properties": {
                             "id": {"type": "string", "enum": list(config.feelings)},
                             "percent": {"type": "integer", "minimum": 0, "maximum": 100},
+                            "word": {"type": "string"},
                         },
                         "required": ["id", "percent"],
                     },
@@ -73,7 +76,8 @@ def normalize(raw: dict, config: Config) -> StimulusPlan:
     """Known feelings, and the senses they send by the fixed table (flybrain.feelings)."""
     felt = feelings.clean(raw.get("feelings"), config)
     if felt:
-        return StimulusPlan(channels=feelings.to_channels(felt, config), unmapped=None, feelings=felt)
+        return StimulusPlan(channels=feelings.to_channels(felt, config), unmapped=None, feelings=felt,
+                            feeling_words=feelings.clean_words(raw.get("feelings"), felt))
     return StimulusPlan(channels=[], unmapped=(raw.get("unmapped") or "").strip() or NO_CHANNEL)
 
 

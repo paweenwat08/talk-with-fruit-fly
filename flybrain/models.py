@@ -81,6 +81,8 @@ class StimulusPlan:
     unmapped: str | None  # part of the message no channel covers, if any
     source: str | None = None  # display name of the translator that made it (None for chips)
     feelings: list = field(default_factory=list)  # [(feeling_id, percent 0-100)], strongest first
+    feeling_words: dict = field(default_factory=dict)  # good/bad -> the word the AI says carries it
+    words: list = field(default_factory=list)  # the message's words a person can teach (chat only)
 
 
 @dataclass

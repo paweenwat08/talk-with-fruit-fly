@@ -258,3 +258,16 @@ def test_all_zero_feelings_keep_the_reason(config):
     plan = normalize({"feelings": [{"id": "sweet", "percent": 0}, {"id": "good", "percent": 0}],
                       "unmapped": "just a greeting"}, config)
     assert plan.feelings == [] and plan.unmapped == "just a greeting"
+
+
+def test_prompt_asks_for_word(config):
+    line = ("- For good and bad only, also give `word`: the single word from the message that carries "
+            "that feeling, exactly as written.")
+    assert line in translator._system_prompt(config)
+    item = translator._tool(config)["input_schema"]["properties"]["feelings"]["items"]
+    assert item["properties"]["word"] == {"type": "string"} and "word" not in item["required"]
+
+
+def test_normalize_keeps_good_bad_words(config):
+    plan = normalize({"feelings": [{"id": "bad", "percent": 85, "word": "die"}]}, config)
+    assert plan.feeling_words == {"bad": "die"}
