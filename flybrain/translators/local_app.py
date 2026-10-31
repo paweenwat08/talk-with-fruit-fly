@@ -6,6 +6,8 @@ is used. Asks for the channel schema as `json_schema`; an app that rejects it (H
 once more without, relying on the prompt."""
 import ipaddress
 import os
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from urllib.parse import urlparse
 
@@ -73,23 +75,32 @@ def list_models(base: str, transport=None, timeout: float = 2.0) -> tuple[bool, 
     return _probe([base], transport, timeout)[base]
 
 
-def discover(env=None, transport=None, timeout: float = 2.0) -> tuple[str, str] | None:
-    """(base URL, model) of a running local app with a model loaded, or None.
+def find(env=None, transport=None, timeout: float = 2.0) -> tuple[str, list[str]] | None:
+    """(base URL, its loaded models) of the first running local app with a model loaded, or None.
 
-    A saved base URL is the only one tried; otherwise the auto-probe presets, in order. A saved model
-    is used if the app lists it, else the app's first model."""
+    A saved base URL is the only one tried; otherwise the auto-probe presets, in order."""
     env = os.environ if env is None else env
     saved = (env.get("FLYBRAIN_LOCAL_BASE_URL") or "").strip()
     if saved and not is_local(saved):
         return None
     bases = [saved] if saved else list(AUTO_PROBE)
     found = _probe(bases, transport, timeout)
-    wanted = (env.get("FLYBRAIN_LOCAL_MODEL") or "").strip()
     for base in bases:
         reachable, models = found[base]
         if reachable and models:
-            return base, wanted if wanted in models else models[0]
+            return base, models
     return None
+
+
+def discover(env=None, transport=None, timeout: float = 2.0) -> tuple[str, str] | None:
+    """(base URL, model) of a running local app: the saved model if the app lists it, else its first."""
+    env = os.environ if env is None else env
+    hit = find(env, transport, timeout)
+    if hit is None:
+        return None
+    base, models = hit
+    wanted = (env.get("FLYBRAIN_LOCAL_MODEL") or "").strip()
+    return base, wanted if wanted in models else models[0]
 
 
 def label(found: tuple[str, str] | None) -> str:
@@ -126,3 +137,44 @@ def translate(text: str, config: Config, env=None, transport=None,
                 data = _llm.post(client, url, body, "local app")
             return _llm.extract_json(_llm.dig(data, "choices", 0, "message", "content"))
         return _llm.run(fetch, config, label(found))
+
+
+class Backend:
+    """The local-app translator for one settings state. Remembers the app it found; when that stops
+    answering (app closed, model switched) it looks once more and retries. While no app is found it
+    looks again at most every RETRY_S seconds, so messages don't each wait for the probe."""
+    RETRY_S = 30.0
+
+    def __init__(self, env, transport=None, found=None, clock=time.monotonic):
+        self.env, self.transport, self.found = env, transport, found
+        self._clock = clock
+        self._missed_at = None
+        self._lock = threading.Lock()
+        self.on_change = None  # called with the new `found` when it changes
+
+    def _find(self):
+        found = discover(self.env, self.transport)
+        with self._lock:
+            changed = found != self.found
+            self.found = found
+            self._missed_at = None if found else self._clock()
+        if changed and self.on_change:
+            self.on_change(found)
+        return found
+
+    def __call__(self, text: str, config: Config) -> StimulusPlan:
+        with self._lock:
+            found, missed = self.found, self._missed_at
+        if found is None:
+            if missed is not None and self._clock() - missed < self.RETRY_S:
+                raise TranslatorUnavailable(NOT_FOUND)
+            found = self._find()
+            if found is None:
+                raise TranslatorUnavailable(NOT_FOUND)
+        try:
+            return translate(text, config, self.env, self.transport, found=found)
+        except TranslatorUnavailable:
+            fresh = self._find()
+            if fresh is None or fresh == found:
+                raise
+            return translate(text, config, self.env, self.transport, found=fresh)

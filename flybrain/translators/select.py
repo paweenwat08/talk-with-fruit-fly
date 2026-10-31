@@ -49,8 +49,7 @@ def _backend(name: str, env, transport, found=None):
     if name == "openai":
         return lambda text, config: openai_compat.translate(text, config, env=env, transport=transport)
     if name == "local":
-        # not found at startup: look again on each message, so starting the app later just works
-        return lambda text, config: local_app.translate(text, config, env=env, transport=transport, found=found)
+        return local_app.Backend(env, transport, found)
     return keyword.translate
 
 
@@ -99,4 +98,6 @@ def make_translator(env=None, transport=None):
                                    source=f"{keyword.SOURCE} (fallback: {reason})")
     translate.backend = name
     translate.label = label(name, env, found)
+    if isinstance(backend, local_app.Backend):  # the app it uses can change: keep the label in step
+        backend.on_change = lambda f: setattr(translate, "label", label(name, env, f))
     return translate

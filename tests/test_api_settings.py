@@ -221,3 +221,75 @@ def test_local_url_must_be_this_computer(path, url):
     assert c.post("/api/settings", json={"local_base_url": url}).status_code == 422
     assert c.get("/api/settings/local-models", params={"base_url": url}).status_code == 422
     assert st.load_settings(path) == {"translator": "keyword"}
+
+
+# -- review fixes ----------------------------------------------------------------
+
+def test_settings_post_refuses_cross_site_requests(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    raw = json.dumps({"translator": "ollama"})
+    # a no-preflight request from another site: body without a JSON content type
+    assert c.post("/api/settings", content=raw).status_code == 415
+    assert c.post("/api/settings", content=raw, headers={"Content-Type": "text/plain"}).status_code == 415
+    # JSON from a page on another origin
+    assert c.post("/api/settings", json={"translator": "ollama"},
+                  headers={"Origin": "https://evil.example"}).status_code == 403
+    assert c.post("/api/settings/test", content="{}").status_code == 415
+    assert st.load_settings(path) == {"translator": "keyword"}
+    # the app's own page (same origin) still works
+    ok = c.post("/api/settings", json={"translator": "ollama"}, headers={"Origin": "http://testserver"})
+    assert ok.status_code == 200 and st.load_settings(path)["translator"] == "ollama"
+
+
+def test_new_base_url_drops_the_saved_key(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword", "openai_base_url": "https://api.openai.com/v1",
+                                       "openai_api_key": SECRET_OPENAI})
+    body = c.post("/api/settings", json={"openai_base_url": "https://other.example/v1"}).json()
+    assert body["openai_api_key_set"] is False
+    assert "openai_api_key" not in st.load_settings(path)
+
+
+def test_same_base_url_or_new_key_keeps_it(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword", "openai_base_url": "https://api.openai.com/v1",
+                                       "openai_api_key": SECRET_OPENAI})
+    c.post("/api/settings", json={"openai_base_url": "https://api.openai.com/v1", "openai_model": "m"})
+    assert st.load_settings(path)["openai_api_key"] == SECRET_OPENAI
+    c.post("/api/settings", json={"openai_base_url": "https://other.example/v1", "openai_api_key": "sk-new"})
+    assert st.load_settings(path)["openai_api_key"] == "sk-new"
+
+
+def test_overlapping_saves_end_with_the_last_one(path):
+    import threading
+    c, svc = _app(path, ollama_down(), {"translator": "keyword"})
+    active = svc._translate
+    order = []
+    slow_build = active._build
+
+    def build():
+        order.append("start")
+        t = slow_build()
+        order.append("end")
+        return t
+    active._build = build
+    ts = [threading.Thread(target=c.post, args=("/api/settings",), kwargs={"json": {"translator": t}})
+          for t in ("ollama", "keyword", "ollama", "keyword")]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert order == ["start", "end"] * 4  # builds never overlap
+    assert active.current().backend == st.load_settings(path)["translator"]
+
+
+def test_local_models_probes_once(path):
+    calls = []
+    up = local_app_up()
+
+    def counting(request):
+        calls.append(str(request.url))
+        return up.handle_request(request)
+    c, _ = _app(path, httpx.MockTransport(counting), {"translator": "keyword"})
+    calls.clear()
+    assert c.get("/api/settings/local-models").json()["models"] == ["qwen2.5-7b-instruct"]
+    probed = [u for u in calls if u.endswith("/models")]
+    assert len(probed) == len(set(probed))  # each app address asked once, not twice

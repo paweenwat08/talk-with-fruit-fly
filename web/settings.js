@@ -22,8 +22,8 @@
   const LOCAL_MISSING = "No local AI app found — open LM Studio or Jan, load a model and start its local server, then refresh";
 
   const SVG = (paths) => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + paths + "</svg>";
-  const X = SVG('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>');
-  const REFRESH = SVG('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>');
+  const X = SVG(ICON_PATHS.x);              // icons.js, loaded before this file
+  const REFRESH = SVG(ICON_PATHS.refresh);
 
   function choices() {
     return TRANSLATORS.map(([v, name]) =>
@@ -114,6 +114,7 @@
   let view = null;          // last GET/POST /api/settings
   const dirty = new Set();  // fields the person changed (only these are sent)
   let lastFocus = null;
+  let hideTimer = null;     // close() hides after its animation; open() cancels a pending hide
 
   // ---------- open / close, focus trap ----------
 
@@ -129,6 +130,7 @@
   }
 
   function open() {
+    clearTimeout(hideTimer);
     lastFocus = document.activeElement;
     backdrop.hidden = false;
     drawer.hidden = false;
@@ -146,7 +148,7 @@
     opener.setAttribute("aria-expanded", "false");
     setInert(false);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(() => { drawer.hidden = true; backdrop.hidden = true; }, reduce ? 0 : 250);
+    hideTimer = setTimeout(() => { drawer.hidden = true; backdrop.hidden = true; }, reduce ? 0 : 250);
     (lastFocus && lastFocus.isConnected ? lastFocus : opener).focus();
   }
 
@@ -314,14 +316,15 @@
     btn.disabled = true;
     btn.setAttribute("aria-busy", "true");
     ollamaStatus.textContent = "Looking for Ollama models…";
+    const current = dirty.has("ollama_model") ? modelSelect.value : view && view.ollama_model;
     try {
       const r = await fetch("/api/settings/ollama-models");
       const data = await r.json();
       if (!data.reachable) {
-        setModelOptions([], view && view.ollama_model);
+        setModelOptions([], current);
         ollamaStatus.textContent = "Ollama isn't running — start it, then refresh";
       } else {
-        setModelOptions(data.models, view && view.ollama_model);
+        setModelOptions(data.models, current);
         ollamaStatus.textContent = data.models.length
           ? data.models.length + (data.models.length === 1 ? " model" : " models") + " installed."
           : "Ollama is running but has no models (ollama pull qwen3:8b).";

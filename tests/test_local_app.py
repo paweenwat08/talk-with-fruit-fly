@@ -161,3 +161,57 @@ def test_explicit_local_falls_back_to_keywords_until_app_runs(config):
     assert t.backend == "local" and t.label == "local AI app (not found)"
     plan = t("sugar", config)
     assert plan.channels == [("sugar", "med")] and plan.source.startswith("keywords (fallback:")
+
+
+# -- the backend re-finds a moved or closed app -----------------------------------------
+
+def test_backend_follows_a_model_switch(config):
+    state = {"loaded": "model-a"}
+
+    def handle(request):
+        if request.url.port != 1234:
+            raise httpx.ConnectError("refused", request=request)
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": state["loaded"]}]})
+        if json.loads(request.content)["model"] != state["loaded"]:
+            return httpx.Response(404, json={"error": "model not loaded"})
+        return httpx.Response(200, json={"choices": [{"message": {"content": REPLY}}]})
+    t = make_translator({"FLYBRAIN_TRANSLATOR": "local"}, transport=httpx.MockTransport(handle))
+    assert t.label == "model-a (local app)"
+    state["loaded"] = "model-b"  # switched in LM Studio while the app runs
+    plan = t("sugar", config)
+    assert plan.source == "model-b (local app)" and plan.channels == [("sugar", "low")]
+    assert t.label == "model-b (local app)"
+
+
+def test_backend_waits_between_probes_while_nothing_runs(config):
+    clock = [0.0]
+    probes = []
+
+    def refuse(request):
+        probes.append(request.url.path)
+        raise httpx.ConnectError("refused", request=request)
+    b = local_app.Backend({}, httpx.MockTransport(refuse), clock=lambda: clock[0])
+    for _ in range(3):
+        with pytest.raises(TranslatorUnavailable):
+            b("sugar", config)
+    assert len(probes) == len(local_app.AUTO_PROBE)  # one round of probes, then it waits
+    clock[0] += local_app.Backend.RETRY_S
+    with pytest.raises(TranslatorUnavailable):
+        b("sugar", config)
+    assert len(probes) == 2 * len(local_app.AUTO_PROBE)
+
+
+def test_label_updates_when_the_app_starts_later(config):
+    running = {"up": False}
+    app = App()
+
+    def handle(request):
+        if not running["up"]:
+            raise httpx.ConnectError("refused", request=request)
+        return app.handle(request)
+    t = make_translator({"FLYBRAIN_TRANSLATOR": "local"}, transport=httpx.MockTransport(handle))
+    assert t.label == "local AI app (not found)"
+    running["up"] = True
+    assert t("sugar", config).source == "qwen2.5-7b-instruct (local app)"
+    assert t.label == "qwen2.5-7b-instruct (local app)"
