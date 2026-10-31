@@ -177,6 +177,9 @@ function translationChips(translation) {
   wrap.append(el("span", "translation-label", translationLabel(translation)));
   if ((translation.feelings || []).length) {
     wrap.append(feelingBars(translation.feelings));
+    for (const f of translation.feelings) {
+      if (f.teach) wrap.append(teachRow(f, translation.words || []));
+    }
     return wrap;
   }
   const list = el("ul", "chip-list");
@@ -190,6 +193,93 @@ function translationChips(translation) {
   }
   wrap.append(list);
   return wrap;
+}
+
+// ---------- teach the fly a word (feeling layer part 2) ----------
+// One row per Good/Bad feeling: the AI's suggested word, or any word of the message. A tap runs a
+// "This fly's memory" Lab experiment on the server, which decides signal and pairings itself.
+
+let teaching = false;  // one teaching at a time from this page
+
+function setTeachButtons(disabled) {
+  for (const b of document.querySelectorAll(".teach-btn")) b.disabled = disabled;
+}
+
+function teachRow(feeling, words) {
+  const row = el("div", "teach");
+  const kind = feeling.id === "good" ? "Good" : "Bad";
+  const n = feeling.teach.pairings;
+  row.append(el("span", "teach-label", "Teach the fly:"));
+  const status = el("p", "teach-status");
+  status.setAttribute("aria-live", "polite");
+  const choose = (word) => () => teachWord(word, feeling, row, status);
+  if (feeling.teach.word) {
+    const main = el("button", "teach-btn teach-main",
+      feeling.teach.word + " = " + kind + " · " + n + (n === 1 ? " pairing" : " pairings"));
+    main.type = "button";
+    main.addEventListener("click", choose(feeling.teach.word));
+    row.append(main);
+  }
+  const others = words.filter((w) => w !== feeling.teach.word);
+  if (others.length) {
+    row.append(el("span", "teach-or", feeling.teach.word ? "or pick another word:" : "pick a word:"));
+    for (const w of others) {
+      const b = el("button", "teach-btn teach-word", w);
+      b.type = "button";
+      b.setAttribute("aria-label", "Teach " + w + " = " + kind);
+      b.addEventListener("click", choose(w));
+      row.append(b);
+    }
+  }
+  row.append(status);
+  if (teaching) row.querySelectorAll(".teach-btn").forEach((b) => { b.disabled = true; });
+  return row;
+}
+
+function learnedLine(word, result) {
+  const pi = Number(result && result.pi_vs_air) || 0;
+  const verb = pi > 0.1 ? "approaches" : pi < -0.1 ? "avoids" : "ignores";
+  return "The fly learned: " + verb + " '" + word + "' (PI " + fmtSigned(pi) + ") · saved to its memory · ";
+}
+
+async function teachWord(word, feeling, row, status) {
+  if (teaching) return;
+  teaching = true;
+  setTeachButtons(true);
+  status.className = "teach-status";
+  status.textContent = "Teaching… (saves to the fly's memory)";
+  try {
+    const r = await fetch("/api/lab/teach", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ word, feeling: feeling.id, percent: feeling.percent }),
+    });
+    if (r.status === 503) throw new Error("The Lab isn't available right now.");
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "The Lab refused that word.");
+    for (;;) {
+      await new Promise((res) => setTimeout(res, 700));
+      const jr = await fetch("/api/lab/jobs/" + encodeURIComponent(data.job_id));
+      if (!jr.ok) throw new Error("Lost track of the teaching job.");
+      const job = await jr.json();
+      if (job.state === "queued") { status.textContent = "Waiting for the Lab…"; continue; }
+      if (job.state === "running") { status.textContent = "Teaching… (saves to the fly's memory)"; continue; }
+      if (job.state === "failed") throw new Error(job.error || "Teaching failed.");
+      if (!job.vault_note) throw new Error("Teaching didn't finish; nothing was saved.");
+      status.replaceChildren(document.createTextNode(learnedLine(word, job.result)));
+      const link = el("a", null, "See it in the Lab");
+      link.href = "lab.html";
+      status.append(link);
+      status.classList.add("teach-done");
+      break;
+    }
+  } catch (e) {
+    status.textContent = e.message;
+    status.classList.add("teach-error");
+  } finally {
+    teaching = false;
+    setTeachButtons(false);
+  }
 }
 
 function behaviorLine(b) {
