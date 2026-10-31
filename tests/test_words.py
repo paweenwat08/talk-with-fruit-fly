@@ -26,3 +26,14 @@ def test_pick_list_caps_at_12_and_40_chars():
     many = " ".join(f"w{c}x" for c in "abcdefghijklmnop").replace("w", "ww")
     assert len(words.pick_list(many)) == 12
     assert words.pick_list("a" * 41 + " ok") == ["ok"]
+
+
+def test_pick_list_keeps_combining_marks():
+    assert words.pick_list("ดื่มน้ำเย็น เพื่อนตาย") == ["ดื่มน้ำเย็น", "เพื่อนตาย"]
+    assert words.pick_list("नमस्ते दोस्त") == ["नमस्ते", "दोस्त"]
+
+
+def test_word_limit_is_the_labs():
+    from flybrain import odor
+    assert words.MAX_WORD == odor.MAX_LEN
+    assert words.pick_list("a" * 31 + " ok") == ["ok"]

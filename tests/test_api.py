@@ -208,7 +208,7 @@ def test_lab_job_404(lclient):
 
 def test_lab_memory_reset_odor(lclient):
     assert lclient.get("/api/lab/memory").json() == {"words": [], "warnings": []}
-    assert lclient.post("/api/lab/reset").json() == {"archive": "C:/v/Archive/x"}
+    assert lclient.post("/api/lab/reset", json={}).json() == {"archive": "C:/v/Archive/x"}
     assert lclient.get("/api/lab/odor", params={"word": " Tree "}).json() == {
         "word": "tree", "glomeruli": ["DA1", "DM1", "VA1d"]}
     assert lclient.get("/api/lab/odor", params={"word": "?!"}).status_code == 422
@@ -313,3 +313,19 @@ def test_teach_503_without_lab(stub):
     c = TestClient(api.create_app(stub, None, "vault locked"))
     r = c.post("/api/lab/teach", json={"word": "die", "feeling": "bad", "percent": 85})
     assert r.status_code == 503
+
+
+def test_teach_rejects_word_longer_than_the_lab_allows(lclient, lab):
+    r = lclient.post("/api/lab/teach", json={"word": "x" * 31, "feeling": "bad", "percent": 85})
+    assert r.status_code == 422 and lab.started == []
+
+
+@pytest.mark.parametrize("path,body", [
+    ("/api/lab/run", '{"preset": "appetitive", "cs_plus": "treat", "fly": "memory"}'),
+    ("/api/lab/reset", None),
+])
+def test_lab_writes_refuse_cross_site(lclient, lab, path, body):
+    assert lclient.post(path, content=body).status_code == 415
+    assert lclient.post(path, content=body or "{}", headers={"Content-Type": "application/json",
+                                                              "Origin": "https://evil.example"}).status_code == 403
+    assert lab.started == []

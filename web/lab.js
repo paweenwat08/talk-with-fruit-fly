@@ -582,7 +582,7 @@ async function resetFly() {
     resetStatus.textContent = "Resetting…";
     resetStatus.title = "";
     try {
-      const r = await fetch("/api/lab/reset", { method: "POST" });
+      const r = await fetch("/api/lab/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       if (!r.ok) {
         resetStatus.textContent = "Reset failed: " + (await errorText(r));
         return;

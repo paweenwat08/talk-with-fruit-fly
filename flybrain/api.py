@@ -103,7 +103,7 @@ class TeachRequest(BaseModel):
     """Teach the fly one word of a chat message; the server works out signal and pairings."""
     model_config = ConfigDict(extra="forbid")
 
-    word: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+    word: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]  # odor.MAX_LEN
     feeling: Literal["good", "bad"]
     percent: Annotated[int, Field(ge=0, le=100)]
 
@@ -230,7 +230,7 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
 def _lab_routes(app: FastAPI, lab) -> None:
     from flybrain.protocol import ProtocolRequest, SameWordError
 
-    @app.post("/api/lab/run")
+    @app.post("/api/lab/run", dependencies=[Depends(_same_origin)])
     def lab_run(body: LabRunRequest):
         req = ProtocolRequest(body.preset, body.cs_plus, body.cs_minus, body.signal, body.mode,
                               body.pairings, body.extinction)
@@ -267,7 +267,7 @@ def _lab_routes(app: FastAPI, lab) -> None:
     def lab_memory():
         return lab.memory()
 
-    @app.post("/api/lab/reset")
+    @app.post("/api/lab/reset", dependencies=[Depends(_same_origin)])
     def lab_reset():
         return {"archive": lab.reset()}
 

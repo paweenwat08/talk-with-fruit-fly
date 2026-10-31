@@ -31,7 +31,7 @@ Under the feeling bars, one row per **Good** or **Bad** feeling with percent ≥
 
 - The suggestion button appears only when the AI's word passed the check below.
 - Word buttons: the message split on whitespace and punctuation; a token is kept if it is letters
-  only (any script), 2–40 characters (the Lab's word limit); duplicates removed (case-insensitive,
+  only (any script, with combining marks), 2–30 characters (the Lab's word limit, `odor.MAX_LEN`); duplicates removed (case-insensitive,
   NFC), in message order, at most 12. Thai has no spaces, so a long Thai phrase may yield no button;
   the AI's suggestion still works because it only needs to be found in the message.
 - Tap → the row shows "Teaching… (saves to the fly's memory)" and every teach button on the page is
@@ -61,7 +61,7 @@ card tap → POST /api/lab/teach {word, feeling, percent}
 
 ## Components
 
-- **AI answer** (`flybrain/translator.py`): feeling items accept an optional `word` (string, ≤ 40
+- **AI answer** (`flybrain/translator.py`): feeling items accept an optional `word` (string, ≤ 30
   characters). The prompt adds: "For good and bad only, also give `word`: the single word from the
   message that carries that feeling, exactly as written." `_tool` schema adds `word` (string) to the
   item, not required.
@@ -76,7 +76,7 @@ card tap → POST /api/lab/teach {word, feeling, percent}
 - **`FlyService.talk`:** drops a `feeling_words` entry whose word `find` cannot locate in the message;
   the response adds `teach` per Good/Bad feeling and `translation.words` (empty when no Good/Bad
   feeling ≥ 15).
-- **`POST /api/lab/teach`** (`flybrain/api.py`, Lab routes): body `{word: str ≤ 40, feeling:
+- **`POST /api/lab/teach`** (`flybrain/api.py`, Lab routes): body `{word: str ≤ 30, feeling:
   "good"|"bad", percent: int 0–100}`; same-origin guard as the settings POSTs (it writes the vault);
   `teaching()` None → 422; Lab missing → 503 (existing "Lab unavailable" message); a second job
   queues behind a running one (existing Lab behavior, no busy error); invalid word → 422 with the Lab's message; returns `{"job_id"}`.
