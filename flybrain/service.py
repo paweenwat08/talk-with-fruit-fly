@@ -62,12 +62,14 @@ class FlyService:
 
     def stimulate(self, channels: list) -> dict:
         plan = StimulusPlan([tuple(c) for c in channels], None)
-        plan.feelings = [(fid, feelings.CHIP_PERCENT[i]) for cid, i in plan.channels
-                         if (fid := feelings.for_channel(self.config, cid))]
         for cid, _ in plan.channels:
             if cid not in self.config.channels:
                 return self._response(plan, error=f"unknown channel: {cid}")
-        return self._run(apply_floors(plan, self.config))
+        plan = apply_floors(plan, self.config)
+        # the bar shows the level actually sent, after any floor
+        plan.feelings = [(fid, feelings.CHIP_PERCENT[i]) for cid, i in plan.channels
+                         if (fid := feelings.for_channel(self.config, cid))]
+        return self._run(plan)
 
     # -- internals ---------------------------------------------------------
 

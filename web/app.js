@@ -242,6 +242,13 @@ function learnedLine(word, result) {
   return "The fly learned: " + verb + " '" + word + "' (PI " + fmtSigned(pi) + ") · saved to its memory · ";
 }
 
+// the server's reason: a string from the Lab, or pydantic's list ("String should have at most 30 characters")
+function refusal(detail) {
+  if (typeof detail === "string") return detail;
+  const first = Array.isArray(detail) && detail[0] && detail[0].msg;
+  return first ? String(first).replace(/^Value error, /, "") : "The Lab refused that word.";
+}
+
 async function teachWord(word, feeling, row, status) {
   if (teaching) return;
   teaching = true;
@@ -256,7 +263,7 @@ async function teachWord(word, feeling, row, status) {
     });
     if (r.status === 503) throw new Error("The Lab isn't available right now.");
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "The Lab refused that word.");
+    if (!r.ok) throw new Error(refusal(data.detail));
     for (;;) {
       await new Promise((res) => setTimeout(res, 700));
       const jr = await fetch("/api/lab/jobs/" + encodeURIComponent(data.job_id));

@@ -1,4 +1,4 @@
-"""Local LLM via Ollama (https://ollama.com): POST /api/chat with the channel schema as `format`."""
+"""Local LLM via Ollama (https://ollama.com): POST /api/chat with the feelings schema as `format`."""
 import os
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FuturesTimeout

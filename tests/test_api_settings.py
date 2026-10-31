@@ -108,7 +108,7 @@ def test_live_swap_without_restart(path):
     view = c.post("/api/settings", json={"translator": "keyword"}).json()
     assert view["active"] == "keywords"
     second = c.post("/api/talk", json={"message": "sugar"}).json()
-    assert second["translation"]["source"] == "keywords (fixed strength)"
+    assert second["translation"]["source"] == "keywords · fixed strength"
     assert second["translation"]["channels"] == [{"id": "sugar", "intensity": "med"}]
 
 
@@ -135,7 +135,7 @@ def test_test_endpoint_runs_current_translator_without_simulating(path):
     c, svc = _app(path, ollama_down(), {"translator": "keyword"})
     calls_before = len(svc._simulate.calls)
     body = c.post("/api/settings/test", json={}).json()
-    assert body["source"] == "keywords (fixed strength)"
+    assert body["source"] == "keywords · fixed strength"
     assert body["channels"] == [{"id": "sugar", "intensity": "med"}, {"id": "water", "intensity": "med"}]
     assert body["unmapped"] is None and isinstance(body["seconds"], float)
     assert len(svc._simulate.calls) == calls_before
@@ -301,3 +301,16 @@ def test_settings_test_endpoint_includes_feelings(path):
     assert body["feelings"] == [
         {"id": "sweet", "label": "Sweet craving", "percent": 50, "sends": "sugar · med"},
         {"id": "thirst", "label": "Thirst", "percent": 50, "sends": "water · med"}]
+
+
+def test_settings_test_applies_floors(path):
+    def handle(request):
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen3:8b"}]})
+        if request.url.port != 11434:
+            raise httpx.ConnectError("refused", request=request)
+        content = json.dumps({"feelings": [{"id": "touch", "percent": 20}]})
+        return httpx.Response(200, json={"message": {"content": content}})
+    c, _ = _app(path, httpx.MockTransport(handle), {"translator": "ollama"})
+    body = c.post("/api/settings/test", json={}).json()
+    assert body["feelings"][0]["sends"] == "antenna_touch · high"

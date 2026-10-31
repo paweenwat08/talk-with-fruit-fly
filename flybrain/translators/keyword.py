@@ -13,6 +13,7 @@ from flybrain.models import Config, StimulusPlan
 from flybrain.translator import NO_CHANNEL
 
 SOURCE = "keywords"
+FIXED = f"{SOURCE} · fixed strength"  # how a keyword plan is labelled: it can't tell strength
 EN_NEGATIONS = {"no", "not", "don't", "dont", "without"}
 TH_NEGATIONS = ("ไม่มี", "ไม่ใช่", "ไม่")
 EN_LOW, TH_LOW = ("a little", "a bit", "slightly"), ("นิดหน่อย", "นิด", "เล็กน้อย")
@@ -70,4 +71,4 @@ def translate(text: str, config: Config) -> StimulusPlan:
     pct = feelings.KEYWORD_PERCENT if level == "med" else feelings.CHIP_PERCENT[level]
     channels = [(cid, level) for cid in config.channels if cid in hits]
     felt = [(fid, pct) for cid, _ in channels if (fid := feelings.for_channel(config, cid))]
-    return StimulusPlan(channels=channels, unmapped=None, source=f"{SOURCE} (fixed strength)", feelings=felt)
+    return StimulusPlan(channels=channels, unmapped=None, source=FIXED, feelings=felt)

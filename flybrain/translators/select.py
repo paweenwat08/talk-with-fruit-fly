@@ -95,7 +95,7 @@ def make_translator(env=None, transport=None):
         if len(reason) > MAX_REASON:
             reason = reason[:MAX_REASON - 1] + "…"
         return dataclasses.replace(keyword.translate(text, config),
-                                   source=f"{keyword.SOURCE} (fallback: {reason})")
+                                   source=f"{keyword.FIXED} (fallback: {reason})")
     translate.backend = name
     translate.label = label(name, env, found)
     if isinstance(backend, local_app.Backend):  # the app it uses can change: keep the label in step

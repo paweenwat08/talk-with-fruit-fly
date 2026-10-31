@@ -72,7 +72,7 @@ def test_auto_keyword_last(config):
     assert t.backend == "keyword"
     plan = t("sugar water", config)
     assert sorted(plan.channels) == [("sugar", "med"), ("water", "med")]
-    assert plan.source == "keywords (fixed strength)"
+    assert plan.source == "keywords · fixed strength"
 
 
 def test_auto_is_explicit_default(config):
@@ -109,14 +109,14 @@ def test_fallback_when_ollama_goes_down(config):
     t = make_translator({"FLYBRAIN_TRANSLATOR": "ollama"}, transport=ollama_down())
     plan = t("sugar", config)
     assert plan.channels == [("sugar", "med")]
-    assert plan.source.startswith("keywords (fallback: ")
+    assert plan.source.startswith("keywords · fixed strength (fallback: ")
     assert "Ollama" in plan.source and plan.source.endswith(")")
 
 
 def test_fallback_claude_without_key(config):
     plan = make_translator({"FLYBRAIN_TRANSLATOR": "claude"}, transport=ollama_down())("water", config)
     assert plan.channels == [("water", "med")]
-    assert plan.source == "keywords (fallback: ANTHROPIC_API_KEY is not set)"
+    assert plan.source == "keywords · fixed strength (fallback: ANTHROPIC_API_KEY is not set)"
 
 
 def test_fallback_on_any_unavailable(monkeypatch, config):
@@ -124,7 +124,7 @@ def test_fallback_on_any_unavailable(monkeypatch, config):
         raise TranslatorUnavailable("rate limited")
     monkeypatch.setattr(translator, "translate", boom)
     plan = make_translator({"ANTHROPIC_API_KEY": "sk"}, transport=ollama_down())("hello", config)
-    assert plan.channels == [] and plan.source == "keywords (fallback: rate limited)"
+    assert plan.channels == [] and plan.source == "keywords · fixed strength (fallback: rate limited)"
 
 
 
@@ -133,8 +133,8 @@ def test_fallback_reason_capped(monkeypatch, config):
         raise TranslatorUnavailable("x" * 300)
     monkeypatch.setattr(translator, "translate", boom)
     plan = make_translator({"ANTHROPIC_API_KEY": "sk"}, transport=ollama_down())("sugar", config)
-    reason = plan.source[len("keywords (fallback: "):-1]
-    assert plan.source.startswith("keywords (fallback: ") and len(reason) <= 80
+    reason = plan.source[len("keywords · fixed strength (fallback: "):-1]
+    assert plan.source.startswith("keywords · fixed strength (fallback: ") and len(reason) <= 80
     assert plan.channels == [("sugar", "med")]
 
 
@@ -144,7 +144,7 @@ def test_any_backend_exception_falls_back(monkeypatch, config):
     monkeypatch.setattr(translator, "translate", boom)
     plan = make_translator({"ANTHROPIC_API_KEY": "sk"}, transport=ollama_down())("water", config)
     assert plan.channels == [("water", "med")]
-    assert plan.source == "keywords (fallback: translator error)"
+    assert plan.source == "keywords · fixed strength (fallback: translator error)"
 
 
 def test_default_ollama_host_is_ipv4():
