@@ -1,3 +1,4 @@
+from conftest import with_feelings
 import json
 
 import httpx
@@ -17,8 +18,8 @@ def _ch(cid, en):
 
 @pytest.fixture
 def config():
-    return Config(channels={"sugar": _ch("sugar", ["sugar"]), "water": _ch("water", ["water"])},
-                  behaviors={}, disabled={})
+    return with_feelings(Config(channels={"sugar": _ch("sugar", ["sugar"]), "water": _ch("water", ["water"])},
+                                behaviors={}, disabled={}))
 
 
 OPENAI = {"FLYBRAIN_OPENAI_BASE_URL": "https://x.test/v1", "FLYBRAIN_OPENAI_API_KEY": "k",
@@ -29,7 +30,7 @@ def ollama_up(models=("qwen3:8b",), chat=None):
     def handle(request):
         if request.url.path == "/api/tags":
             return httpx.Response(200, json={"models": [{"name": n} for n in models]})
-        content = chat or json.dumps({"channels": [{"id": "water", "intensity": "high"}]})
+        content = chat or json.dumps({"feelings": [{"id": "thirst", "percent": 85}]})
         return httpx.Response(200, json={"message": {"content": content}})
     return httpx.MockTransport(handle)
 
@@ -189,7 +190,7 @@ def test_claude_uses_key_and_model_from_env_not_process(config, monkeypatch):
             seen["model"] = kw["model"]
             from types import SimpleNamespace
             return SimpleNamespace(content=[SimpleNamespace(
-                type="tool_use", input={"channels": [{"id": "sugar", "intensity": "low"}]})])
+                type="tool_use", input={"feelings": [{"id": "sweet", "percent": 30}]})])
     monkeypatch.setattr(translator.anthropic, "Anthropic", Client)
     t = make_translator({"FLYBRAIN_TRANSLATOR": "claude", "ANTHROPIC_API_KEY": "sk-env",
                          "FLYBRAIN_MODEL": "claude-x"}, transport=ollama_down())

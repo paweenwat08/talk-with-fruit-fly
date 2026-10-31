@@ -1,3 +1,4 @@
+from conftest import with_feelings
 import json
 
 import httpx
@@ -16,10 +17,10 @@ def _ch(cid):
 
 @pytest.fixture
 def config():
-    return Config(channels={"sugar": _ch("sugar"), "water": _ch("water")}, behaviors={}, disabled={})
+    return with_feelings(Config(channels={"sugar": _ch("sugar"), "water": _ch("water")}, behaviors={}, disabled={}))
 
 
-REPLY = json.dumps({"channels": [{"id": "sugar", "intensity": "low"}], "unmapped": None})
+REPLY = json.dumps({"feelings": [{"id": "sweet", "percent": 30}], "unmapped": None})
 
 
 class App:

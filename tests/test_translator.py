@@ -1,3 +1,4 @@
+from conftest import with_feelings
 import os
 from types import SimpleNamespace
 
@@ -17,11 +18,11 @@ def _ch(cid):
 
 @pytest.fixture
 def config():
-    return Config(
+    return with_feelings(Config(
         channels={"sugar": _ch("sugar"), "water": _ch("water")},
         behaviors={},
         disabled={"looming": "no neurons"},
-    )
+    ))
 
 
 class FakeClient:
@@ -37,7 +38,7 @@ class FakeClient:
 
 
 def test_maps_to_channel(config):
-    c = FakeClient({"channels": [{"id": "sugar", "intensity": "high"}], "unmapped": None})
+    c = FakeClient({"feelings": [{"id": "sweet", "percent": 85}], "unmapped": None})
     plan = translate("sugar!", config, client=c)
     assert plan.channels == [("sugar", "high")]
     assert plan.unmapped is None
@@ -46,33 +47,33 @@ def test_maps_to_channel(config):
 
 
 def test_unknown_id_dropped_to_unmapped(config):
-    c = FakeClient({"channels": [{"id": "telepathy", "intensity": "low"}], "unmapped": None})
+    c = FakeClient({"feelings": [{"id": "telepathy", "percent": 30}], "unmapped": None})
     plan = translate("hi", config, client=c)
     assert plan.channels == []
     assert plan.unmapped
 
 
 def test_disabled_channel_dropped(config):
-    plan = normalize({"channels": [{"id": "looming", "intensity": "high"}], "unmapped": ""}, config)
+    plan = normalize({"feelings": [{"id": "fear", "percent": 85}], "unmapped": ""}, config)
     assert plan.channels == []
     assert plan.unmapped == "no sensory channel for this"
 
 
 def test_dedupe_keeps_highest(config):
-    raw = {"channels": [{"id": "sugar", "intensity": "low"}, {"id": "sugar", "intensity": "high"},
-                        {"id": "sugar", "intensity": "med"}], "unmapped": None}
+    raw = {"feelings": [{"id": "sweet", "percent": 30}, {"id": "sweet", "percent": 85},
+                        {"id": "sweet", "percent": 55}], "unmapped": None}
     assert normalize(raw, config).channels == [("sugar", "high")]
 
 
 def test_channels_override_unmapped(config):
-    raw = {"channels": [{"id": "water", "intensity": "med"}], "unmapped": "also something else"}
+    raw = {"feelings": [{"id": "thirst", "percent": 55}], "unmapped": "also something else"}
     plan = normalize(raw, config)
     assert plan.channels == [("water", "med")]
     assert plan.unmapped is None
 
 
 def test_model_reason_kept_when_unmapped(config):
-    plan = normalize({"channels": [], "unmapped": "closest: sugar"}, config)
+    plan = normalize({"feelings": [], "unmapped": "closest: sugar"}, config)
     assert plan.unmapped == "closest: sugar"
 
 
@@ -85,18 +86,18 @@ def test_retry_then_unmapped(config):
 
 
 def test_retry_recovers(config):
-    c = FakeClient({"channels": [{"id": "sugar", "intensity": "bogus"}]},
-                   {"channels": [{"id": "sugar", "intensity": "low"}], "unmapped": None})
+    c = FakeClient({"feelings": [{"id": "sugar", "intensity": "bogus"}]},
+                   {"feelings": [{"id": "sweet", "percent": 30}], "unmapped": None})
     assert translate("hi", config, client=c).channels == [("sugar", "low")]
     assert len(c.calls) == 2
 
 
 @pytest.mark.parametrize("bad", [
-    {"channels": [{"id": 5, "intensity": "low"}], "unmapped": None},
-    {"channels": [{"id": "sugar", "intensity": "low"}], "unmapped": 7},
+    {"feelings": [{"id": 5, "intensity": "low"}], "unmapped": None},
+    {"feelings": [{"id": "sweet", "percent": 30}], "unmapped": 7},
 ])
 def test_non_string_fields_invalid_then_retry(config, bad):
-    good = {"channels": [{"id": "sugar", "intensity": "low"}], "unmapped": None}
+    good = {"feelings": [{"id": "sweet", "percent": 30}], "unmapped": None}
     c = FakeClient(bad, good)
     assert translate("hi", config, client=c).channels == [("sugar", "low")]
     assert len(c.calls) == 2
@@ -108,7 +109,7 @@ def test_default_client_has_timeout_and_one_retry(config, monkeypatch):
     class Stub(FakeClient):
         def __init__(self, **kw):
             seen.update(kw)
-            super().__init__({"channels": [], "unmapped": "x"})
+            super().__init__({"feelings": [], "unmapped": "x"})
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
     monkeypatch.setattr(translator.anthropic, "Anthropic", Stub)
     translate("hi", config)
@@ -185,7 +186,7 @@ def _all_ids(path):
 
 
 def test_source_is_claude(config):
-    c = FakeClient({"channels": [{"id": "sugar", "intensity": "high"}], "unmapped": None})
+    c = FakeClient({"feelings": [{"id": "sweet", "percent": 85}], "unmapped": None})
     assert translate("sugar", config, client=c).source == "Claude"
     assert translate("hi", config, client=FakeClient("bad", "bad")).source == "Claude"
 
@@ -217,3 +218,37 @@ def test_claude_errors_have_short_reasons(config, exc, reason):
     with pytest.raises(TranslatorUnavailable) as info:
         translate("hi", config, client=RaisingClient(exc))
     assert str(info.value) == reason
+
+
+# -- feelings (feeling layer, part 1) ----------------------------------------------
+
+def test_prompt_lists_feelings_with_meanings(config):
+    prompt = translator._system_prompt(config)
+    for f in config.feelings.values():
+        assert f"{f.id} ({f.label}): {f.meaning}" in prompt
+    schema = translator._tool(config)["input_schema"]
+    item = schema["properties"]["feelings"]["items"]
+    assert item["properties"]["id"]["enum"] == list(config.feelings)
+    assert item["properties"]["percent"] == {"type": "integer", "minimum": 0, "maximum": 100}
+    assert "channels" not in schema["properties"]
+
+
+def test_normalize_feelings_to_channels(config):
+    raw = {"feelings": [{"id": "thirst", "percent": 72}, {"id": "bad", "percent": 85}], "unmapped": None}
+    plan = normalize(raw, config)
+    assert plan.feelings == [("bad", 85), ("thirst", 72)]
+    assert plan.channels == [("water", "high")]
+    assert plan.unmapped is None
+
+
+def test_only_cant_feel_feelings_keep_unmapped_empty(config):
+    plan = normalize({"feelings": [{"id": "hunger", "percent": 60}], "unmapped": None}, config)
+    assert plan.feelings == [("hunger", 60)] and plan.channels == [] and plan.unmapped is None
+
+
+def test_only_unknown_feelings_retries_then_no_channel(config):
+    c = FakeClient({"feelings": [{"id": "guilt", "percent": 80}]})
+    plan = translate("I feel guilty", config, client=c)
+    assert plan.channels == [] and plan.feelings == []
+    assert plan.unmapped == translator.NO_CHANNEL
+    assert len(c.calls) == 2

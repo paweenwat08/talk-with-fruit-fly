@@ -1,3 +1,4 @@
+from conftest import with_feelings
 import threading
 import time
 
@@ -35,7 +36,7 @@ def _config():
              "bitter": _ch("bitter", 104),
              "looming": _ch("looming", 105, note="shortcut", max_trials=2, max_sim_ms=500.0),
              "antenna_touch": _ch("antenna_touch", 106, min_intensity="high")}
-    return Config(channels=chans, behaviors={"feeding": b}, disabled={"x": "no"})
+    return with_feelings(Config(channels=chans, behaviors={"feeding": b}, disabled={"x": "no"}))
 
 
 class Sim:

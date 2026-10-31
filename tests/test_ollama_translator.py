@@ -1,3 +1,4 @@
+from conftest import with_feelings
 import json
 
 import httpx
@@ -15,7 +16,7 @@ def _ch(cid):
 
 @pytest.fixture
 def config():
-    return Config(channels={"sugar": _ch("sugar"), "water": _ch("water")}, behaviors={}, disabled={})
+    return with_feelings(Config(channels={"sugar": _ch("sugar"), "water": _ch("water")}, behaviors={}, disabled={}))
 
 
 class Fake:
@@ -40,7 +41,7 @@ ENV = {}
 
 
 def test_valid_reply(config):
-    f = Fake(json.dumps({"channels": [{"id": "sugar", "intensity": "high"}], "unmapped": None}))
+    f = Fake(json.dumps({"feelings": [{"id": "sweet", "percent": 85}], "unmapped": None}))
     plan = ollama.translate("sugar!", config, env=ENV, transport=f.transport)
     assert plan.channels == [("sugar", "high")] and plan.unmapped is None
     assert plan.source == "qwen3:8b (local, Ollama)"
@@ -48,13 +49,13 @@ def test_valid_reply(config):
 
 
 def test_request_body(config):
-    f = Fake(json.dumps({"channels": [], "unmapped": "nothing"}))
+    f = Fake(json.dumps({"feelings": [], "unmapped": "nothing"}))
     ollama.translate("hi", config, env=ENV, transport=f.transport)
     body = f.body()
     assert body["think"] is False and body["stream"] is False
     assert body["options"] == {"temperature": 0}
     assert body["model"] == "qwen3:8b"
-    assert body["format"]["properties"]["channels"]["items"]["properties"]["id"]["enum"] == ["sugar", "water"]
+    assert body["format"]["properties"]["feelings"]["items"]["properties"]["id"]["enum"] == ["sweet", "thirst", "good", "bad", "hunger"]
     system, user = body["messages"]
     assert system["role"] == "system" and "Respond only with JSON matching the schema" in system["content"]
     assert "tool" not in system["content"]
@@ -62,7 +63,7 @@ def test_request_body(config):
 
 
 def test_env_host_and_model(config):
-    f = Fake(json.dumps({"channels": [{"id": "water", "intensity": "low"}]}))
+    f = Fake(json.dumps({"feelings": [{"id": "thirst", "percent": 30}]}))
     plan = ollama.translate("w", config, env={"OLLAMA_HOST": "127.0.0.1:9999", "OLLAMA_MODEL": "llama3.2"},
                             transport=f.transport)
     assert str(f.requests[0].url) == "http://127.0.0.1:9999/api/chat"
@@ -71,7 +72,7 @@ def test_env_host_and_model(config):
 
 
 def test_invalid_json_retries_then_unmapped(config):
-    f = Fake("not json", '{"channels": "nope"}')
+    f = Fake("not json", '{"feelings": "nope"}')
     plan = ollama.translate("x", config, env=ENV, transport=f.transport)
     assert len(f.requests) == 2
     assert plan.channels == [] and plan.unmapped == NO_CHANNEL
@@ -79,12 +80,12 @@ def test_invalid_json_retries_then_unmapped(config):
 
 
 def test_retry_succeeds_second_time(config):
-    f = Fake("garbage", json.dumps({"channels": [{"id": "water", "intensity": "med"}]}))
+    f = Fake("garbage", json.dumps({"feelings": [{"id": "thirst", "percent": 55}]}))
     assert ollama.translate("x", config, env=ENV, transport=f.transport).channels == [("water", "med")]
 
 
 def test_invented_channel_dropped(config):
-    f = Fake(json.dumps({"channels": [{"id": "telepathy", "intensity": "high"}], "unmapped": None}))
+    f = Fake(json.dumps({"feelings": [{"id": "telepathy", "percent": 85}], "unmapped": None}))
     plan = ollama.translate("x", config, env=ENV, transport=f.transport)
     assert plan.channels == [] and plan.unmapped == NO_CHANNEL
 

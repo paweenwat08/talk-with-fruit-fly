@@ -1,3 +1,4 @@
+from conftest import with_feelings
 import json
 
 import httpx
@@ -15,7 +16,7 @@ def _ch(cid):
 
 @pytest.fixture
 def config():
-    return Config(channels={"sugar": _ch("sugar"), "water": _ch("water")}, behaviors={}, disabled={})
+    return with_feelings(Config(channels={"sugar": _ch("sugar"), "water": _ch("water")}, behaviors={}, disabled={}))
 
 
 ENV = {"FLYBRAIN_OPENAI_BASE_URL": "https://api.example.test/v1/", "FLYBRAIN_OPENAI_API_KEY": "sk-test",
@@ -36,7 +37,7 @@ class Fake:
 
 
 def test_valid_reply_and_request(config):
-    f = Fake(json.dumps({"channels": [{"id": "sugar", "intensity": "low"}], "unmapped": None}))
+    f = Fake(json.dumps({"feelings": [{"id": "sweet", "percent": 30}], "unmapped": None}))
     plan = openai_compat.translate("a bit of sugar", config, env=ENV, transport=f.transport)
     assert plan.channels == [("sugar", "low")]
     assert plan.source == "gpt-test (OpenAI-compatible API)"
@@ -46,7 +47,7 @@ def test_valid_reply_and_request(config):
     body = json.loads(req.content)
     assert body["model"] == "gpt-test" and body["temperature"] == 0
     assert body["response_format"] == {"type": "json_object"}
-    assert "channels" in body["messages"][0]["content"] and "unmapped" in body["messages"][0]["content"]
+    assert "feelings" in body["messages"][0]["content"] and "unmapped" in body["messages"][0]["content"]
 
 
 def test_invalid_then_unmapped(config):
@@ -56,7 +57,7 @@ def test_invalid_then_unmapped(config):
 
 
 def test_invented_channel_dropped(config):
-    f = Fake(json.dumps({"channels": [{"id": "magic", "intensity": "med"}, {"id": "water", "intensity": "med"}]}))
+    f = Fake(json.dumps({"feelings": [{"id": "magic", "percent": 55}, {"id": "thirst", "percent": 55}]}))
     assert openai_compat.translate("x", config, env=ENV, transport=f.transport).channels == [("water", "med")]
 
 
@@ -86,7 +87,7 @@ def test_connection_error_unavailable(config):
     "Sure! Here it is: {payload} Hope that helps.",
 ])
 def test_reasoning_and_fences_stripped(config, wrap):
-    payload = json.dumps({"channels": [{"id": "water", "intensity": "high"}], "unmapped": None})
+    payload = json.dumps({"feelings": [{"id": "thirst", "percent": 85}], "unmapped": None})
     f = Fake(wrap.replace("{payload}", payload))
     plan = openai_compat.translate("x", config, env=ENV, transport=f.transport)
     assert plan.channels == [("water", "high")] and len(f.requests) == 1

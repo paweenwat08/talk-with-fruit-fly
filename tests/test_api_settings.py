@@ -20,7 +20,7 @@ def ollama_up(models=("qwen3:8b", "llama3:latest")):
     def handle(request):
         if request.url.path == "/api/tags":
             return httpx.Response(200, json={"models": [{"name": n} for n in models]})
-        content = json.dumps({"channels": [{"id": "water", "intensity": "high"}]})
+        content = json.dumps({"feelings": [{"id": "thirst", "percent": 85}]})
         return httpx.Response(200, json={"message": {"content": content}})
     return httpx.MockTransport(handle)
 
@@ -179,7 +179,7 @@ def local_app_up(port=1234, models=("qwen2.5-7b-instruct",)):
             raise httpx.ConnectError("refused", request=request)
         if request.url.path.endswith("/models"):
             return httpx.Response(200, json={"data": [{"id": m} for m in models]})
-        content = json.dumps({"channels": [{"id": "water", "intensity": "low"}]})
+        content = json.dumps({"feelings": [{"id": "thirst", "percent": 30}]})
         return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
     return httpx.MockTransport(handle)
 
