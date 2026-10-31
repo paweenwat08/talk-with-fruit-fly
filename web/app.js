@@ -136,54 +136,21 @@ function showThinking(card, text) {
 }
 
 // ---------- plain-words summary ----------
-// One everyday-language paragraph per result, built from the same data as the chips and readouts
-// (which stay below it). Unknown senses or behaviors fall back to their config label.
-
-const SENSE_WORDS = {
-  sugar: { low: "a little sweet taste", med: "some sweet taste", high: "a lot of sweet taste" },
-  water: { low: "a little water", med: "some water", high: "a lot of water" },
-  bitter: { low: "a little bitter taste", med: "some bitter taste", high: "a strong bitter taste" },
-  antenna_touch: { low: "a light touch on its antennae", med: "a touch on its antennae",
-    high: "a strong touch on its antennae" },
-  looming: { low: "a faint shadow coming at it", med: "a shadow coming at it", high: "a big shadow rushing at it" },
-};
+// One short everyday-language line per result, from the same readouts shown below it.
 
 const BEHAVIOR_WORDS = {
-  feeding: {
-    up: "It wanted to eat: the nerve cell that pushes out its mouthpart fired.",
-    suppressed: "It wanted to eat, but the bitter taste held it back: the eating nerve cell fired less than it would for the same taste without the bitter.",
-  },
-  antennal_grooming: { up: "It started to clean its antennae, like brushing off something that touched them." },
-  escape: { up: "It got ready to jump away and fly off: the escape nerve cell fired." },
+  feeding: { up: "It wants to eat.", suppressed: "It wants to eat, but the bitter taste holds it back." },
+  antennal_grooming: { up: "It cleans its antennae." },
+  escape: { up: "It gets ready to fly away." },
 };
 
-function listWords(items) {
-  if (items.length <= 1) return items.join("");
-  return items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
-}
-
-function plainSummary(translation, behaviors) {
+function plainSummary(behaviors) {
   const box = el("div", "plain-summary");
   box.append(el("p", "plain-title", "In plain words"));
-  const senses = (translation.channels || []).map((c) => {
-    const words = SENSE_WORDS[c.id];
-    if (words && words[c.intensity]) return words[c.intensity];
-    const ch = channelById(c.id);
-    return (ch ? ch.label : c.id).toLowerCase() + " (" + c.intensity + ")";
-  });
-  const felt = listWords(senses);
-  box.append(el("p", null, translation.source
-    ? "The fly can't understand words, so your message was turned into what it can feel: " + felt + "."
-    : "You gave the fly " + felt + "."));
   const active = (behaviors || []).filter((b) => b.state !== "none");
-  if (!active.length) {
-    box.append(el("p", null, "Nothing it does changed enough to show. Its brain noticed, but no behavior switched on."));
-  }
-  for (const b of active) {
-    const words = BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state];
-    box.append(el("p", null, words ||
-      b.label + (b.state === "up" ? " switched on." : " was held back.")));
-  }
+  const lines = active.map((b) => (BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
+    b.label + (b.state === "up" ? " switched on." : " was held back."));
+  box.append(el("p", null, lines.length ? lines.join(" ") : "No visible reaction."));
   return box;
 }
 
@@ -374,7 +341,7 @@ function renderBody(response, card) {
   }
 
   applyBehaviors(fly, res.reading.behaviors || []);
-  card.append(plainSummary(translation, res.reading.behaviors));
+  card.append(plainSummary(res.reading.behaviors));
   card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
     for (const n of res.notes) card.append(el("p", "note", n));
