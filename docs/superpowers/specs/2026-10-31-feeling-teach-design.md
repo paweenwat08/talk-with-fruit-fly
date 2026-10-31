@@ -78,16 +78,16 @@ card tap → POST /api/lab/teach {word, feeling, percent}
   feeling ≥ 15).
 - **`POST /api/lab/teach`** (`flybrain/api.py`, Lab routes): body `{word: str ≤ 40, feeling:
   "good"|"bad", percent: int 0–100}`; same-origin guard as the settings POSTs (it writes the vault);
-  `teaching()` None → 422; Lab missing → 503 (existing "Lab unavailable" message); busy → 409
-  (existing); invalid word → 422 with the Lab's message; returns `{"job_id"}`.
+  `teaching()` None → 422; Lab missing → 503 (existing "Lab unavailable" message); a second job
+  queues behind a running one (existing Lab behavior, no busy error); invalid word → 422 with the Lab's message; returns `{"job_id"}`.
 - **Web (`web/app.js`, `web/style.css`):** the teach row, picker, progress, result line and errors.
 
 ## Edge cases
 
 - AI word not in the message, or on a non-Good/Bad feeling → dropped; picker still shown.
 - No picker words (emoji/numbers only) and no suggestion → no teach row.
-- Lab unavailable → "The Lab isn't available right now." Busy (409) → "The fly is busy learning —
-  try again in a moment." (buttons re-enabled). Job error → its text; a finished job without a
+- Lab unavailable → "The Lab isn't available right now." A job queued behind a running Lab
+  experiment shows "Waiting for the Lab…" while its state is "queued". Job error → its text; a finished job without a
   vault note → "Teaching didn't finish; nothing was saved."
 - Cross-site request to `/api/lab/teach` → 415/403, nothing taught.
 - The page's own signal or pairings are never sent or trusted; only `word`, `feeling`, `percent`.
@@ -100,7 +100,7 @@ card tap → POST /api/lab/teach {word, feeling, percent}
   order, digits/emoji dropped).
 - Service: invented word dropped, real word kept; `teach` and `words` in the response.
 - API with a fake Lab: correct `ProtocolRequest` (custom, cs_minus None, extinction 0, signal,
-  pairings) and `fly="memory"`; page-sent pairings ignored; 415/403 cross-site; 503 no Lab; 409 busy;
+  pairings) and `fly="memory"`; page-sent pairings ignored; 415/403 cross-site; 503 no Lab;
   422 bad feeling or word.
 - Browser on the scratch vault (`FLYBRAIN_VAULT` in the scratchpad, never `fruitflyVault/`): teach a
   word from a Bad message, see the result line, then mention the word and see "Remembers…".
