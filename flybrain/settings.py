@@ -127,6 +127,7 @@ class ActiveTranslator:
         self.path = path  # the settings file (None: not backed by one)
         self.base_env = os.environ if base_env is None else base_env  # without the file
         self._lock = threading.Lock()
+        self._save_lock = threading.Lock()  # one settings change (write + rebuild) at a time
         self._current = None
 
     def current(self):
@@ -140,6 +141,13 @@ class ActiveTranslator:
         with self._lock:
             self._current = new
         return new
+
+    def apply(self, change: Callable[[], object]):
+        """Run `change` (e.g. a settings write) then rebuild, with no other apply in between, so
+        overlapping saves can't lose an update or leave a translator built from older settings."""
+        with self._save_lock:
+            change()
+            return self.rebuild()
 
     def env(self) -> dict:
         """The merged environment the translator is built from (contains keys: never return it)."""

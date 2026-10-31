@@ -2,8 +2,9 @@ import logging
 import os
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 
@@ -252,6 +253,18 @@ def _lab_routes(app: FastAPI, lab) -> None:
             raise HTTPException(422, str(e))
 
 
+def _same_origin(request: Request) -> None:
+    """Refuse settings changes another website could send from the person's browser: the body must
+    be declared JSON (a cross-site JSON request needs a CORS preflight, which this app never grants)
+    and an Origin, when sent, must be this server's own."""
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if content_type != "application/json":
+        raise HTTPException(415, "send JSON (Content-Type: application/json)")
+    origin = request.headers.get("origin")
+    if origin and urlparse(origin).netloc != request.headers.get("host", ""):
+        raise HTTPException(403, "settings can only be changed from this app's own page")
+
+
 def _settings_routes(app: FastAPI, service, active) -> None:
     """The settings panel. Meant for local use (uvicorn binds 127.0.0.1 by default); API keys go
     into the settings file and are never sent back."""
@@ -271,12 +284,20 @@ def _settings_routes(app: FastAPI, service, active) -> None:
     def get_settings():
         return view()
 
-    @app.post("/api/settings")
+    @app.post("/api/settings", dependencies=[Depends(_same_origin)])
     def post_settings(body: SettingsUpdate):
         if active.path is None:
             raise HTTPException(409, "settings are not saved to a file in this app")
-        settings.save_settings(active.path, body.model_dump(exclude_unset=True))
-        active.rebuild()
+        updates = body.model_dump(exclude_unset=True)
+
+        def change():
+            # a saved key belongs to the API it was entered for: a new base URL drops it
+            if "openai_base_url" in updates and "openai_api_key" not in updates:
+                old = settings.merged_env(settings.load_settings(active.path), active.base_env)
+                if (updates["openai_base_url"] or "") != old.get("FLYBRAIN_OPENAI_BASE_URL", ""):
+                    updates["openai_api_key"] = None
+            settings.save_settings(active.path, updates)
+        active.apply(change)
         log.info("settings saved; message translator is now %s", active.label)
         return view()
 
@@ -294,13 +315,12 @@ def _settings_routes(app: FastAPI, service, active) -> None:
             reachable, models = local_app.list_models(base_url, transport=active.transport)
             return {"reachable": reachable, "models": models, "base_url": base_url}
         env = active.env()
-        found = local_app.discover({**env, "FLYBRAIN_LOCAL_MODEL": ""}, transport=active.transport)
-        if found is None:
+        hit = local_app.find(env, transport=active.transport)
+        if hit is None:
             return {"reachable": False, "models": [], "base_url": env.get("FLYBRAIN_LOCAL_BASE_URL") or None}
-        reachable, models = local_app.list_models(found[0], transport=active.transport)
-        return {"reachable": reachable, "models": models, "base_url": found[0]}
+        return {"reachable": True, "models": hit[1], "base_url": hit[0]}
 
-    @app.post("/api/settings/test")
+    @app.post("/api/settings/test", dependencies=[Depends(_same_origin)])
     def test_translator(body: TranslatorTest | None = None):
         text = (body or TranslatorTest()).text
         start = time.perf_counter()
