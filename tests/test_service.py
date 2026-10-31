@@ -1,3 +1,4 @@
+from conftest import with_feelings
 import threading
 import time
 
@@ -35,7 +36,7 @@ def _config():
              "bitter": _ch("bitter", 104),
              "looming": _ch("looming", 105, note="shortcut", max_trials=2, max_sim_ms=500.0),
              "antenna_touch": _ch("antenna_touch", 106, min_intensity="high")}
-    return Config(channels=chans, behaviors={"feeding": b}, disabled={"x": "no"})
+    return with_feelings(Config(channels=chans, behaviors={"feeding": b}, disabled={"x": "no"}))
 
 
 class Sim:
@@ -90,7 +91,7 @@ def test_unmapped_skips_simulation():
     out = svc.talk("hi")
     assert len(sim.calls) == 1
     assert out["reading"] is None and out["sim_info"] is None and out["error"] is None
-    assert out["translation"] == {"channels": [], "unmapped": "blah", "source": None}
+    assert out["translation"] == {"channels": [], "unmapped": "blah", "source": None, "feelings": [], "words": []}
 
 
 def test_cache_hit():
@@ -254,3 +255,50 @@ def test_stimulate_and_unavailable_have_no_source():
         raise translator.TranslatorUnavailable("no key")
     assert _svc(Sim()).stimulate([("sugar", "low")])["translation"]["source"] is None
     assert _svc(Sim(), boom).talk("x")["translation"]["source"] is None
+
+
+# -- feelings (feeling layer, part 1) ----------------------------------------------
+
+def test_chip_feeling_matches_level():
+    out = _svc(Sim()).stimulate([("looming", "high")])
+    assert out["translation"]["feelings"] == [
+        {"id": "fear", "label": "Fear", "percent": 85, "sends": "looming · high"}]
+
+
+def test_floor_shows_level_actually_sent():
+    plan = StimulusPlan([("antenna_touch", "low")], None, feelings=[("touch", 20)])
+    out = _svc(Sim(), lambda t, c: plan).talk("a light touch")
+    assert out["translation"]["feelings"][0]["sends"] == "antenna_touch · high"
+
+
+def test_feelings_only_skips_simulation():
+    sim = Sim()
+    plan = StimulusPlan([], None, feelings=[("bad", 85), ("sweet", 10)])
+    out = _svc(sim, lambda t, c: plan).talk("I feel bad")
+    assert len(sim.calls) == 1  # the baseline only
+    assert out["reading"] is None and out["error"] is None
+    assert out["translation"]["unmapped"] is None
+    assert out["translation"]["feelings"] == [
+        {"id": "bad", "label": "Bad", "percent": 85, "sends": None,
+         "teach": {"word": None, "signal": "punishment", "pairings": 6}},
+        {"id": "sweet", "label": "Sweet craving", "percent": 10, "sends": "not sent (under 15%)"}]
+
+
+def test_talk_keeps_real_word_drops_invented():
+    plan = StimulusPlan([], None, feelings=[("bad", 85), ("good", 60)], feeling_words={"bad": "die", "good": "pizza"})
+    out = _svc(Sim(), lambda t, c: plan).talk("Your friends DIE")
+    teach = {f["id"]: f["teach"] for f in out["translation"]["feelings"]}
+    assert teach["bad"]["word"] == "die" and teach["good"]["word"] is None
+    assert out["translation"]["words"] == ["your", "friends", "die"]
+
+
+def test_two_teach_rows():
+    plan = StimulusPlan([], None, feelings=[("bad", 85), ("good", 60)], feeling_words={"bad": "die", "good": "friends"})
+    out = _svc(Sim(), lambda t, c: plan).talk("friends die")
+    assert [f["teach"]["word"] for f in out["translation"]["feelings"]] == ["die", "friends"]
+
+
+def test_no_teach_no_words():
+    plan = StimulusPlan([("looming", "high")], None, feelings=[("fear", 80)])
+    out = _svc(Sim(), lambda t, c: plan).talk("a shadow")
+    assert out["translation"]["words"] == []

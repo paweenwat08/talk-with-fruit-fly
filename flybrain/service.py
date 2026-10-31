@@ -4,7 +4,7 @@ import time
 from collections import OrderedDict
 from typing import Callable, TypeVar
 
-from flybrain import brain, translator
+from flybrain import brain, feelings, translator, words
 from flybrain.models import StimulusPlan
 from flybrain.readout import read
 from flybrain.stimulus import apply_floors, plan_to_inputs, settings_for
@@ -58,16 +58,25 @@ class FlyService:
             plan = self._translate(message, self.config)
         except translator.TranslatorUnavailable:
             return self._response(StimulusPlan([], None), error="translator unavailable")
-        return self._run(apply_floors(plan, self.config))
+        return self._run(apply_floors(self._teachable(plan, message), self.config))
 
     def stimulate(self, channels: list) -> dict:
         plan = StimulusPlan([tuple(c) for c in channels], None)
+        plan.feelings = [(fid, feelings.CHIP_PERCENT[i]) for cid, i in plan.channels
+                         if (fid := feelings.for_channel(self.config, cid))]
         for cid, _ in plan.channels:
             if cid not in self.config.channels:
                 return self._response(plan, error=f"unknown channel: {cid}")
         return self._run(apply_floors(plan, self.config))
 
     # -- internals ---------------------------------------------------------
+
+    def _teachable(self, plan: StimulusPlan, message: str) -> StimulusPlan:
+        """Keep an AI-suggested word only if it is in the message; list the words a person could teach."""
+        text = words.norm_text(message)
+        kept = {fid: w for fid, w in plan.feeling_words.items() if words.find(w, text) >= 0}
+        can_teach = any(feelings.teaching(fid, pct) for fid, pct in plan.feelings)
+        return dataclasses.replace(plan, feeling_words=kept, words=words.pick_list(message) if can_teach else [])
 
     def _response(self, plan, reading=None, sim_info=None, citations=None, notes=None,
                   error=None) -> dict:
@@ -76,6 +85,8 @@ class FlyService:
                 "channels": [{"id": c, "intensity": i} for c, i in plan.channels],
                 "unmapped": plan.unmapped,
                 "source": plan.source,
+                "feelings": feelings.describe(plan, self.config),
+                "words": plan.words,
             },
             "reading": reading,
             "sim_info": sim_info,

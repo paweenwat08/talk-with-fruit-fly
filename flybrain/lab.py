@@ -5,9 +5,7 @@ FlyService.run_exclusive, so the Lab and chat share one simulation lock.
 """
 import hashlib
 import logging
-import re
 import threading
-import unicodedata
 import uuid
 
 import numpy as np
@@ -16,36 +14,11 @@ from flybrain import brain
 from flybrain.odor import normalize_word, odor_code
 from flybrain.protocol import ProtocolRequest, run_protocol, test_preference
 from flybrain.vault import _valence
+from flybrain.words import find, norm_text
 
 log = logging.getLogger(__name__)
 
 MAX_MEMORIES = 3
-# Scripts written without spaces between words: a learned word in one of these is
-# matched as a substring; any other word is matched as a whole word.
-_NO_SPACE_SCRIPTS = ("THAI", "LAO", "KHMER", "MYANMAR", "TIBETAN", "CJK", "HIRAGANA", "KATAKANA",
-                     "HALFWIDTH KATAKANA", "BOPOMOFO", "YI ")
-
-
-def _spaced_char(c: str) -> bool:
-    """True for a letter/digit of a script that separates words with spaces."""
-    if not (c.isalnum() or unicodedata.category(c).startswith("M")):
-        return False
-    name = unicodedata.name(c, "")
-    return not name.startswith(_NO_SPACE_SCRIPTS)
-
-
-def _norm_text(text: str) -> str:
-    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", text).lower())
-
-
-def _find(word: str, text: str) -> int:
-    """Position of `word` in normalised `text`, or -1."""
-    if not any(_spaced_char(c) for c in word):
-        return text.find(word)
-    m = re.search(r"(?<!\w)" + re.escape(word) + r"(?!\w)", text)
-    return m.start() if m else -1
-
-
 def _checksum(memories: dict) -> str:
     h = hashlib.sha256()
     for word in sorted(memories):
@@ -149,9 +122,9 @@ class LabService:
             if sig != self._mem_sig:
                 self._mem_cache, self._mem_sig = {}, sig
             cache = self._mem_cache
-        norm = _norm_text(text)
+        norm = norm_text(text)
         found = sorted((pos, w) for w, mem in memories.items()
-                       if mem.scale > 0 and (pos := _find(w, norm)) >= 0)
+                       if mem.scale > 0 and (pos := find(w, norm)) >= 0)
         out = []
         for _, word in found[:MAX_MEMORIES]:
             if word not in cache:

@@ -66,6 +66,6 @@ def run(fetch: Callable[[], str | None], config: Config, source: str) -> Stimulu
             raw = json.loads(fetch() or "")
         except (TypeError, ValueError):
             raw = None
-        if _valid(raw):
+        if _valid(raw, config):
             return dataclasses.replace(normalize(raw, config), source=source)
     return StimulusPlan(channels=[], unmapped=NO_CHANNEL, source=source)

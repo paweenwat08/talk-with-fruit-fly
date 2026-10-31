@@ -27,7 +27,8 @@ PRESETS = (
 # auto mode probes only these: 8080 is too common a port to assume it is llama.cpp
 AUTO_PROBE = ("http://127.0.0.1:1234/v1", "http://127.0.0.1:1337/v1")
 TIMEOUT_S = 60.0
-HOW = 'Respond only with a JSON object with keys "channels" and "unmapped", matching the schema.'
+HOW = ('Respond only with a JSON object with keys "feelings" (a list of {"id": <feeling id>, '
+       '"percent": <integer 0-100>}) and "unmapped" (a short string, or null).')
 NOT_FOUND = "no local AI app found (start its local server and load a model)"
 
 

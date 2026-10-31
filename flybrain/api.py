@@ -6,13 +6,14 @@ from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS_NPZ = PROJECT_ROOT / "data" / "processed" / "brain_weights.npz"
 NEURON_INDEX = PROJECT_ROOT / "data" / "processed" / "neuron_index.parquet"
 CHANNELS_YAML = PROJECT_ROOT / "config" / "channels.yaml"
 MEMORY_YAML = PROJECT_ROOT / "config" / "memory.yaml"
+FEELINGS_YAML = PROJECT_ROOT / "config" / "feelings.yaml"
 DEFAULT_VAULT = PROJECT_ROOT / "fruitflyVault"
 WEB_DIR = PROJECT_ROOT / "web"
 
@@ -98,6 +99,15 @@ class SettingsUpdate(BaseModel):
         return v
 
 
+class TeachRequest(BaseModel):
+    """Teach the fly one word of a chat message; the server works out signal and pairings."""
+    model_config = ConfigDict(extra="forbid")
+
+    word: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]  # odor.MAX_LEN
+    feeling: Literal["good", "bad"]
+    percent: Annotated[int, Field(ge=0, le=100)]
+
+
 class TranslatorTest(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] =         "here's some sugar water"
 
@@ -144,12 +154,14 @@ def _load_services():
     if not (WEIGHTS_NPZ.exists() and NEURON_INDEX.exists()):
         raise SystemExit(MISSING_MSG)
     from flybrain.channels import load_config
+    from flybrain.feelings import load_feelings
     from flybrain.models import SimSettings
     from flybrain.service import FlyService
     from flybrain.weights import load_weights
 
     weights = load_weights(WEIGHTS_NPZ, NEURON_INDEX)
     config = load_config(CHANNELS_YAML, weights.index_of)
+    config.feelings = load_feelings(FEELINGS_YAML, config.channels)
     translate = _translate_fn()
     translate.current()  # pick the translator at startup, as before (auto probes Ollama once)
     service = FlyService(weights, config, SimSettings(), translate_fn=translate)
@@ -218,7 +230,7 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
 def _lab_routes(app: FastAPI, lab) -> None:
     from flybrain.protocol import ProtocolRequest, SameWordError
 
-    @app.post("/api/lab/run")
+    @app.post("/api/lab/run", dependencies=[Depends(_same_origin)])
     def lab_run(body: LabRunRequest):
         req = ProtocolRequest(body.preset, body.cs_plus, body.cs_minus, body.signal, body.mode,
                               body.pairings, body.extinction)
@@ -227,6 +239,20 @@ def _lab_routes(app: FastAPI, lab) -> None:
             return {"job_id": lab.start(req, body.fly)}
         except SameWordError:
             raise HTTPException(409, "pick two different words")
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+
+    @app.post("/api/lab/teach", dependencies=[Depends(_same_origin)])
+    def lab_teach(body: TeachRequest):
+        """A Good/Bad feeling from chat teaches the fly its word, saved to the fly's memory."""
+        from flybrain import feelings
+        teach = feelings.teaching(body.feeling, body.percent)
+        if teach is None:
+            raise HTTPException(422, "this feeling is too weak to teach")
+        req = ProtocolRequest("custom", body.word, None, teach["signal"], "optogenetic",
+                              teach["pairings"], 0)
+        try:
+            return {"job_id": lab.start(req, "memory")}
         except ValueError as e:
             raise HTTPException(422, str(e))
 
@@ -241,7 +267,7 @@ def _lab_routes(app: FastAPI, lab) -> None:
     def lab_memory():
         return lab.memory()
 
-    @app.post("/api/lab/reset")
+    @app.post("/api/lab/reset", dependencies=[Depends(_same_origin)])
     def lab_reset():
         return {"archive": lab.reset()}
 
@@ -270,7 +296,7 @@ def _settings_routes(app: FastAPI, service, active) -> None:
     into the settings file and are never sent back."""
     import time
 
-    from flybrain import settings
+    from flybrain import feelings, settings
     from flybrain.translators import local_app, ollama
 
     presets = [{"name": n, "url": u} for n, u in local_app.PRESETS]
@@ -327,4 +353,5 @@ def _settings_routes(app: FastAPI, service, active) -> None:
         plan = active(text, service.config)
         return {"source": plan.source,
                 "channels": [{"id": c, "intensity": i} for c, i in plan.channels],
+                "feelings": feelings.describe(plan, service.config),
                 "unmapped": plan.unmapped, "seconds": round(time.perf_counter() - start, 2)}

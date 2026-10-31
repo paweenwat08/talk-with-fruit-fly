@@ -5,6 +5,7 @@ import os
 
 import anthropic
 
+from . import feelings
 from .models import Config, StimulusPlan
 
 INTENSITIES = {"low": 0, "med": 1, "high": 2}
@@ -19,17 +20,18 @@ class TranslatorUnavailable(Exception):
 
 
 def _system_prompt(config: Config) -> str:
-    lines = [f"- {c.id} ({c.label}): {c.meaning}" for c in config.channels.values()]
+    lines = [f"- {f.id} ({f.label}): {f.meaning}" for f in config.feelings.values()]
     return (
-        "You translate a person's message to a fruit fly into the sensory stimuli the fly "
-        "would physically experience. The message may be in any language.\n\n"
-        "Available sensory channels:\n" + "\n".join(lines) + "\n\n"
+        "You read a person's message to a fruit fly and name the feelings it expresses, so they can "
+        "be turned into what a fly can physically sense. The message may be in any language.\n\n"
+        "Available feelings:\n" + "\n".join(lines) + "\n\n"
         "Rules:\n"
-        "- Map only to the channels listed above; never invent a channel.\n"
-        "- For each channel you use, pick an intensity: low, med or high.\n"
-        "- If nothing a fly could physically sense is described (feelings, questions, "
-        "abstract talk), return no channels and set `unmapped` to a short reason that "
-        "names the closest channels the person could try.\n"
+        "- Use only the feelings listed above; never invent one.\n"
+        "- Give each feeling you use a percent from 0 to 100 for how strongly the message expresses "
+        "it; leave out feelings it doesn't express.\n"
+        "- For good and bad only, also give `word`: the single word from the message that carries "
+        "that feeling, exactly as written.\n"
+        "- If none of the feelings apply, return no feelings and set `unmapped` to a short reason.\n"
         "- Respond only by calling the " + TOOL_NAME + " tool."
     )
 
@@ -37,47 +39,45 @@ def _system_prompt(config: Config) -> str:
 def _tool(config: Config) -> dict:
     return {
         "name": TOOL_NAME,
-        "description": "Report the sensory stimuli to deliver to the fly.",
+        "description": "Report the feelings in the message and how strong each is.",
         "input_schema": {
             "type": "object",
             "properties": {
-                "channels": {
+                "feelings": {
                     "type": "array",
                     "items": {
                         "type": "object",
                         "properties": {
-                            "id": {"type": "string", "enum": list(config.channels)},
-                            "intensity": {"type": "string", "enum": list(INTENSITIES)},
+                            "id": {"type": "string", "enum": list(config.feelings)},
+                            "percent": {"type": "integer", "minimum": 0, "maximum": 100},
+                            "word": {"type": "string"},
                         },
-                        "required": ["id", "intensity"],
+                        "required": ["id", "percent"],
                     },
                 },
                 "unmapped": {"type": ["string", "null"]},
             },
-            "required": ["channels"],
+            "required": ["feelings"],
         },
     }
 
 
-def _valid(raw) -> bool:
-    if not isinstance(raw, dict) or not isinstance(raw.get("channels"), list):
+def _valid(raw, config: Config) -> bool:
+    """Right shape, and something usable: a known feeling, or a reason why there is none."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("feelings"), list):
         return False
-    return all(
-        isinstance(i, dict) and isinstance(i.get("id"), str) and i.get("intensity") in INTENSITIES
-        for i in raw["channels"]
-    ) and (raw.get("unmapped") is None or isinstance(raw["unmapped"], str))
+    unmapped = raw.get("unmapped")
+    if unmapped is not None and not isinstance(unmapped, str):
+        return False
+    return bool(feelings.clean(raw["feelings"], config)) or bool((unmapped or "").strip())
 
 
 def normalize(raw: dict, config: Config) -> StimulusPlan:
-    best: dict[str, str] = {}
-    for item in raw.get("channels", []):
-        cid, inten = item["id"], item["intensity"]
-        if cid not in config.channels:
-            continue
-        if cid not in best or INTENSITIES[inten] > INTENSITIES[best[cid]]:
-            best[cid] = inten
-    if best:
-        return StimulusPlan(channels=list(best.items()), unmapped=None)
+    """Known feelings, and the senses they send by the fixed table (flybrain.feelings)."""
+    felt = feelings.clean(raw.get("feelings"), config)
+    if felt:
+        return StimulusPlan(channels=feelings.to_channels(felt, config), unmapped=None, feelings=felt,
+                            feeling_words=feelings.clean_words(raw.get("feelings"), felt))
     return StimulusPlan(channels=[], unmapped=(raw.get("unmapped") or "").strip() or NO_CHANNEL)
 
 
@@ -131,6 +131,6 @@ def translate(text: str, config: Config, client=None, env=None) -> StimulusPlan:
             raw = _call(client, text, config, model_name(env))
         except anthropic.AnthropicError as e:
             raise TranslatorUnavailable(_reason(e)) from e
-        if _valid(raw):
+        if _valid(raw, config):
             return dataclasses.replace(normalize(raw, config), source=SOURCE)
     return StimulusPlan(channels=[], unmapped=NO_CHANNEL, source=SOURCE)

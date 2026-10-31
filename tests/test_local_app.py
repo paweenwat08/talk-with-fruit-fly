@@ -1,3 +1,4 @@
+from conftest import with_feelings
 import json
 
 import httpx
@@ -16,10 +17,10 @@ def _ch(cid):
 
 @pytest.fixture
 def config():
-    return Config(channels={"sugar": _ch("sugar"), "water": _ch("water")}, behaviors={}, disabled={})
+    return with_feelings(Config(channels={"sugar": _ch("sugar"), "water": _ch("water")}, behaviors={}, disabled={}))
 
 
-REPLY = json.dumps({"channels": [{"id": "sugar", "intensity": "low"}], "unmapped": None})
+REPLY = json.dumps({"feelings": [{"id": "sweet", "percent": 30}], "unmapped": None})
 
 
 class App:
@@ -215,3 +216,7 @@ def test_label_updates_when_the_app_starts_later(config):
     running["up"] = True
     assert t("sugar", config).source == "qwen2.5-7b-instruct (local app)"
     assert t.label == "qwen2.5-7b-instruct (local app)"
+
+
+def test_reply_instruction_asks_for_feelings():
+    assert '"feelings"' in local_app.HOW and "channel" not in local_app.HOW

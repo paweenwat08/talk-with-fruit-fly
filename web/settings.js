@@ -493,7 +493,9 @@
       head.textContent = "“here's some sugar water” → translated by " + (res.source || "?") +
         " in " + Number(res.seconds).toFixed(2) + " s";
       testResult.append(head);
-      if (res.channels && res.channels.length) {
+      if (res.feelings && res.feelings.length) {
+        testResult.append(feelingBars(res.feelings));
+      } else if (res.channels && res.channels.length) {
         const ul = document.createElement("ul");
         ul.className = "chip-list";
         for (const c of res.channels) ul.append(chip(c));

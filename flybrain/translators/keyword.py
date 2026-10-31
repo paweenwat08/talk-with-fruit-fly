@@ -8,6 +8,7 @@ way and map to nothing; skipped right after ไม่ / ไม่มี / ไม
 import re
 import unicodedata
 
+from flybrain import feelings
 from flybrain.models import Config, StimulusPlan
 from flybrain.translator import NO_CHANNEL
 
@@ -65,5 +66,8 @@ def translate(text: str, config: Config) -> StimulusPlan:
     if not hits:
         return StimulusPlan(channels=[], unmapped=NO_CHANNEL, source=SOURCE)
     level = _intensity(text)
-    return StimulusPlan(channels=[(cid, level) for cid in config.channels if cid in hits],
-                        unmapped=None, source=SOURCE)
+    # a keyword can't tell strength: medium is the fixed 50%; "a little" / "lots of" use the chip values
+    pct = feelings.KEYWORD_PERCENT if level == "med" else feelings.CHIP_PERCENT[level]
+    channels = [(cid, level) for cid in config.channels if cid in hits]
+    felt = [(fid, pct) for cid, _ in channels if (fid := feelings.for_channel(config, cid))]
+    return StimulusPlan(channels=channels, unmapped=None, source=f"{SOURCE} (fixed strength)", feelings=felt)

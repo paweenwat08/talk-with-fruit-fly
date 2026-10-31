@@ -208,7 +208,7 @@ def test_lab_job_404(lclient):
 
 def test_lab_memory_reset_odor(lclient):
     assert lclient.get("/api/lab/memory").json() == {"words": [], "warnings": []}
-    assert lclient.post("/api/lab/reset").json() == {"archive": "C:/v/Archive/x"}
+    assert lclient.post("/api/lab/reset", json={}).json() == {"archive": "C:/v/Archive/x"}
     assert lclient.get("/api/lab/odor", params={"word": " Tree "}).json() == {
         "word": "tree", "glomeruli": ["DA1", "DM1", "VA1d"]}
     assert lclient.get("/api/lab/odor", params={"word": "?!"}).status_code == 422
@@ -256,7 +256,7 @@ def test_lab_init_failure_keeps_chat_and_503s_lab(monkeypatch, tmp_path, stub):
     monkeypatch.setattr(api, "WEIGHTS_NPZ", tmp_path / "w.npz")
     monkeypatch.setattr(api, "NEURON_INDEX", tmp_path / "i.parquet")
     monkeypatch.setattr(weights_mod, "load_weights", lambda *a, **k: SimpleNamespace(index_of={}))
-    monkeypatch.setattr(channels, "load_config", lambda *a, **k: object())
+    monkeypatch.setattr(channels, "load_config", lambda *a, **k: SimpleNamespace(channels=dict.fromkeys(("sugar", "water", "bitter", "antenna_touch", "looming"))))
     monkeypatch.setattr(service_mod, "FlyService", lambda *a, **k: stub)
 
     def boom(*a, **k):
@@ -267,3 +267,65 @@ def test_lab_init_failure_keeps_chat_and_503s_lab(monkeypatch, tmp_path, stub):
     for r in (c.get("/api/lab/memory"), c.post("/api/lab/reset"), c.get("/api/lab/odor?word=x")):
         assert r.status_code == 503
         assert r.json()["detail"] == "Lab unavailable: vault locked"
+
+
+# -- teach the fly a word from chat (feeling layer part 2) -----------------------------
+
+def test_teach_starts_memory_job(lclient, lab):
+    r = lclient.post("/api/lab/teach", json={"word": "die", "feeling": "bad", "percent": 85})
+    assert r.status_code == 200 and r.json() == {"job_id": "j1"}
+    req, fly = lab.started[0]
+    assert fly == "memory"
+    assert (req.preset, req.cs_plus, req.cs_minus, req.signal, req.pairings, req.extinction) == \
+        ("custom", "die", None, "punishment", 6, 0)
+
+
+def test_teach_good_low(lclient, lab):
+    lclient.post("/api/lab/teach", json={"word": "friends", "feeling": "good", "percent": 20})
+    req, _ = lab.started[0]
+    assert (req.signal, req.pairings) == ("reward", 2)
+
+
+def test_teach_rejects_page_sent_strength(lclient, lab):
+    r = lclient.post("/api/lab/teach", json={"word": "die", "feeling": "bad", "percent": 85, "pairings": 12})
+    assert r.status_code == 422 and lab.started == []
+
+
+@pytest.mark.parametrize("body", [
+    {"word": "die", "feeling": "bad", "percent": 14},
+    {"word": "die", "feeling": "fear", "percent": 90},
+    {"word": "", "feeling": "bad", "percent": 85},
+    {"word": "x" * 41, "feeling": "bad", "percent": 85},
+])
+def test_teach_invalid_is_422(lclient, lab, body):
+    assert lclient.post("/api/lab/teach", json=body).status_code == 422 and lab.started == []
+
+
+def test_teach_cross_site_refused(lclient, lab):
+    raw = '{"word": "die", "feeling": "bad", "percent": 85}'
+    assert lclient.post("/api/lab/teach", content=raw).status_code == 415
+    assert lclient.post("/api/lab/teach", json={"word": "die", "feeling": "bad", "percent": 85},
+                        headers={"Origin": "https://evil.example"}).status_code == 403
+    assert lab.started == []
+
+
+def test_teach_503_without_lab(stub):
+    c = TestClient(api.create_app(stub, None, "vault locked"))
+    r = c.post("/api/lab/teach", json={"word": "die", "feeling": "bad", "percent": 85})
+    assert r.status_code == 503
+
+
+def test_teach_rejects_word_longer_than_the_lab_allows(lclient, lab):
+    r = lclient.post("/api/lab/teach", json={"word": "x" * 31, "feeling": "bad", "percent": 85})
+    assert r.status_code == 422 and lab.started == []
+
+
+@pytest.mark.parametrize("path,body", [
+    ("/api/lab/run", '{"preset": "appetitive", "cs_plus": "treat", "fly": "memory"}'),
+    ("/api/lab/reset", None),
+])
+def test_lab_writes_refuse_cross_site(lclient, lab, path, body):
+    assert lclient.post(path, content=body).status_code == 415
+    assert lclient.post(path, content=body or "{}", headers={"Content-Type": "application/json",
+                                                              "Origin": "https://evil.example"}).status_code == 403
+    assert lab.started == []
