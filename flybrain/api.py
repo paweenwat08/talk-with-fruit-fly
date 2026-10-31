@@ -297,6 +297,7 @@ def _settings_routes(app: FastAPI, service, active) -> None:
     import time
 
     from flybrain import feelings, settings
+    from flybrain.stimulus import apply_floors
     from flybrain.translators import local_app, ollama
 
     presets = [{"name": n, "url": u} for n, u in local_app.PRESETS]
@@ -350,7 +351,7 @@ def _settings_routes(app: FastAPI, service, active) -> None:
     def test_translator(body: TranslatorTest | None = None):
         text = (body or TranslatorTest()).text
         start = time.perf_counter()
-        plan = active(text, service.config)
+        plan = apply_floors(active(text, service.config), service.config)  # as chat would send it
         return {"source": plan.source,
                 "channels": [{"id": c, "intensity": i} for c, i in plan.channels],
                 "feelings": feelings.describe(plan, service.config),

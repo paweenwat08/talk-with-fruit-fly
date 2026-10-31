@@ -49,7 +49,7 @@ The gear button on both pages opens Settings: pick the translator, choose an Oll
 
 **Feelings.** Translators don't pick senses directly. They name feelings from a fixed list (`config/feelings.yaml`: Sweet craving, Thirst, Disgust, Fear, Touch, Good, Bad, Hunger), each with a percent, and a fixed table turns each feeling into the sense it sends: under 15% isn't sent, 15-39% is low, 40-69% medium, 70% and up high. Good, Bad and Hunger have no sense yet, so the card shows them as "the fly can't feel this yet". The keyword translator and the sense chips report feelings too, at fixed strengths.
 
-Every backend's output is checked against the 5 senses. Unknown channels are dropped, invalid replies are retried once and then treated as "no sensory channel". So a weak model can't invent a sense. With Ollama, `qwen3:8b` takes a few seconds per message on a typical PC; the first message also loads the model.
+Every backend's output is checked against the fixed feeling list. Unknown feelings are dropped, invalid replies are retried once and then treated as "no sensory channel", and senses only come from the feeling table. So a weak model can't invent a sense. With Ollama, `qwen3:8b` takes a few seconds per message on a typical PC; the first message also loads the model.
 
 ### Lab
 

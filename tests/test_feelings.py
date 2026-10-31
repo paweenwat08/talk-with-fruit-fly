@@ -128,3 +128,16 @@ def test_describe_adds_teach(config):
     out = {d["id"]: d for d in feelings.describe(plan, config)}
     assert out["bad"]["teach"] == {"word": "die", "signal": "punishment", "pairings": 6}
     assert "teach" not in out["good"] and "teach" not in out["fear"]
+
+
+def test_clean_drops_nan_and_infinity(config):
+    items = [{"id": "fear", "percent": float("nan")}, {"id": "bad", "percent": float("inf")},
+             {"id": "sweet", "percent": 60}]
+    assert feelings.clean(items, config) == [("sweet", 60)]
+
+
+def test_clean_words_strips_punctuation_and_rejects_phrases(config):
+    items = [{"id": "bad", "percent": 85, "word": "Die!"}, {"id": "good", "percent": 60, "word": "your friends"}]
+    assert feelings.clean_words(items, feelings.clean(items, config)) == {"bad": "die"}
+    only_marks = [{"id": "bad", "percent": 85, "word": "?!"}]
+    assert feelings.clean_words(only_marks, feelings.clean(only_marks, config)) == {}

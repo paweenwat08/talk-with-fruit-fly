@@ -161,7 +161,7 @@ def test_explicit_local_falls_back_to_keywords_until_app_runs(config):
     t = make_translator({"FLYBRAIN_TRANSLATOR": "local"}, transport=nothing_running())
     assert t.backend == "local" and t.label == "local AI app (not found)"
     plan = t("sugar", config)
-    assert plan.channels == [("sugar", "med")] and plan.source.startswith("keywords (fallback:")
+    assert plan.channels == [("sugar", "med")] and plan.source.startswith("keywords · fixed strength (fallback:")
 
 
 # -- the backend re-finds a moved or closed app -----------------------------------------

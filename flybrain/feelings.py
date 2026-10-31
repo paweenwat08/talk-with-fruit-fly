@@ -3,12 +3,13 @@
 A translator names feelings with a strength (percent); this module checks them against the fixed
 list (config/feelings.yaml) and turns each into the sense it sends, if any. The fly never sees a
 feeling, only the senses derived here."""
+import math
 from pathlib import Path
 
 import yaml
 
 from flybrain.models import Config, Feeling, StimulusPlan
-from flybrain.words import MAX_WORD, norm_text
+from flybrain.odor import normalize_word
 
 MIN_SENT = 15                 # weaker feelings are shown but not sent
 KEYWORD_PERCENT = 50          # the keyword translator can't tell strength
@@ -49,7 +50,7 @@ def clean(items, config: Config) -> list[tuple[str, int]]:
         fid, pct = item.get("id"), item.get("percent")
         if not isinstance(fid, str) or fid not in config.feelings:
             continue
-        if isinstance(pct, bool) or not isinstance(pct, (int, float)):
+        if isinstance(pct, bool) or not isinstance(pct, (int, float)) or not math.isfinite(pct):
             continue
         pct = max(0, min(100, round(pct)))
         if pct == 0:  # "not at all" (schema-bound models often list every feeling at 0)
@@ -112,8 +113,12 @@ def clean_words(items, felt) -> dict[str, str]:
         if not isinstance(item, dict) or item.get("id") not in TEACH_SIGNAL or item.get("id") not in kept:
             continue
         word = item.get("word")
-        if isinstance(word, str) and word.strip() and len(word.strip()) <= MAX_WORD:
-            out[item["id"]] = norm_text(word.strip())
+        if not isinstance(word, str) or len(word.split()) != 1:  # one word, as the prompt asks
+            continue
+        try:
+            out[item["id"]] = normalize_word(word)  # the Lab's own cleaning: "Die!" -> "die"
+        except ValueError:
+            continue
     return out
 
 

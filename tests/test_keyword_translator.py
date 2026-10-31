@@ -85,7 +85,7 @@ def test_cue_applies_to_whole_message(config):
 
 
 def test_source_label(config):
-    assert keyword.translate("sugar", config).source == "keywords (fixed strength)"
+    assert keyword.translate("sugar", config).source == "keywords · fixed strength"
     assert keyword.translate("hello", config).source == "keywords"
 
 
@@ -115,7 +115,7 @@ def test_keywords_produce_fixed_feelings(config):
     plan = keyword.translate("here's some sugar water", config)
     assert sorted(plan.feelings) == [("sweet", 50), ("thirst", 50)]
     assert sorted(plan.channels) == [("sugar", "med"), ("water", "med")]
-    assert plan.source == "keywords (fixed strength)"
+    assert plan.source == "keywords · fixed strength"
 
 
 def test_keyword_feeling_matches_a_detected_level(config):

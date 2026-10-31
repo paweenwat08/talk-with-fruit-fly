@@ -302,3 +302,9 @@ def test_no_teach_no_words():
     plan = StimulusPlan([("looming", "high")], None, feelings=[("fear", 80)])
     out = _svc(Sim(), lambda t, c: plan).talk("a shadow")
     assert out["translation"]["words"] == []
+
+
+def test_chip_bar_matches_floored_level():
+    out = _svc(Sim()).stimulate([("antenna_touch", "low")])
+    assert out["translation"]["feelings"] == [
+        {"id": "touch", "label": "Touch", "percent": 85, "sends": "antenna_touch · high"}]
