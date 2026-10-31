@@ -21,6 +21,8 @@ ENV_NAMES = {
     "translator": "FLYBRAIN_TRANSLATOR",
     "ollama_host": "OLLAMA_HOST",
     "ollama_model": "OLLAMA_MODEL",
+    "local_base_url": "FLYBRAIN_LOCAL_BASE_URL",
+    "local_model": "FLYBRAIN_LOCAL_MODEL",
     "openai_base_url": "FLYBRAIN_OPENAI_BASE_URL",
     "openai_model": "FLYBRAIN_OPENAI_MODEL",
     "openai_api_key": "FLYBRAIN_OPENAI_API_KEY",
@@ -28,8 +30,8 @@ ENV_NAMES = {
 }
 SECRETS = ("openai_api_key", "anthropic_api_key")
 DEFAULTS = {"translator": "auto", "ollama_host": ollama.DEFAULT_HOST, "ollama_model": ollama.DEFAULT_MODEL,
-            "openai_base_url": "", "openai_model": ""}
-TRANSLATORS = ("auto", "ollama", "openai", "claude", "keyword")
+            "local_base_url": "", "local_model": "", "openai_base_url": "", "openai_model": ""}
+TRANSLATORS = ("auto", "ollama", "local", "openai", "claude", "keyword")
 
 log = logging.getLogger(__name__)
 

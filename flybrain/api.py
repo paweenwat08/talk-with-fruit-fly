@@ -71,9 +71,11 @@ class SettingsUpdate(BaseModel):
     """Only the fields sent are changed; null or "" deletes one (keys: "Remove key")."""
     model_config = ConfigDict(extra="forbid")
 
-    translator: Literal["auto", "ollama", "openai", "claude", "keyword", ""] | None = None
+    translator: Literal["auto", "ollama", "local", "openai", "claude", "keyword", ""] | None = None
     ollama_host: Setting | None = None
     ollama_model: Setting | None = None
+    local_base_url: Setting | None = None
+    local_model: Setting | None = None
     openai_base_url: Setting | None = None
     openai_model: Setting | None = None
     openai_api_key: Setting | None = None
@@ -84,6 +86,14 @@ class SettingsUpdate(BaseModel):
     def _http_url(cls, v):
         if v and not v.lower().startswith(("http://", "https://")):
             raise ValueError("must start with http:// or https://")
+        return v
+
+    @field_validator("local_base_url")
+    @classmethod
+    def _local_url(cls, v):
+        from flybrain.translators import local_app
+        if v and not local_app.is_local(v):
+            raise ValueError("must be an app on this computer (http://127.0.0.1:...)")
         return v
 
 
@@ -248,11 +258,14 @@ def _settings_routes(app: FastAPI, service, active) -> None:
     import time
 
     from flybrain import settings
-    from flybrain.translators import ollama
+    from flybrain.translators import local_app, ollama
+
+    presets = [{"name": n, "url": u} for n, u in local_app.PRESETS]
 
     def view() -> dict:
         saved = settings.load_settings(active.path) if active.path else {}
-        return {**settings.public_view(saved, active.base_env), "active": active.label}
+        return {**settings.public_view(saved, active.base_env), "local_presets": presets,
+                "active": active.label}
 
     @app.get("/api/settings")
     def get_settings():
@@ -271,6 +284,21 @@ def _settings_routes(app: FastAPI, service, active) -> None:
     def ollama_models():
         reachable, models = ollama.list_models(active.env(), transport=active.transport, timeout=2.0)
         return {"reachable": reachable, "models": models}
+
+    @app.get("/api/settings/local-models")
+    def local_models(base_url: str | None = None):
+        """Models of the app at `base_url`; without one, the saved app or the first preset running."""
+        if base_url:
+            if not local_app.is_local(base_url) or len(base_url) > 300:
+                raise HTTPException(422, "base_url must be an app on this computer")
+            reachable, models = local_app.list_models(base_url, transport=active.transport)
+            return {"reachable": reachable, "models": models, "base_url": base_url}
+        env = active.env()
+        found = local_app.discover({**env, "FLYBRAIN_LOCAL_MODEL": ""}, transport=active.transport)
+        if found is None:
+            return {"reachable": False, "models": [], "base_url": env.get("FLYBRAIN_LOCAL_BASE_URL") or None}
+        reachable, models = local_app.list_models(found[0], transport=active.transport)
+        return {"reachable": reachable, "models": models, "base_url": found[0]}
 
     @app.post("/api/settings/test")
     def test_translator(body: TranslatorTest | None = None):

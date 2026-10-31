@@ -169,3 +169,55 @@ def test_stub_service_gets_settings_routes(path):
     from test_api import StubService
     c = TestClient(api.create_app(StubService()))
     assert c.get("/api/settings").status_code == 200
+
+
+# -- local AI app (LM Studio, Jan, llama.cpp) ----------------------------------------
+
+def local_app_up(port=1234, models=("qwen2.5-7b-instruct",)):
+    def handle(request):
+        if request.url.port != port:
+            raise httpx.ConnectError("refused", request=request)
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": m} for m in models]})
+        content = json.dumps({"channels": [{"id": "water", "intensity": "low"}]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+    return httpx.MockTransport(handle)
+
+
+def test_local_presets_and_defaults_in_view(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    body = c.get("/api/settings").json()
+    assert body["local_base_url"] == "" and body["local_model"] == ""
+    names = [p["name"] for p in body["local_presets"]]
+    assert names == ["LM Studio", "Jan", "llama.cpp"]
+    assert all(p["url"].startswith("http://127.0.0.1:") for p in body["local_presets"])
+
+
+def test_save_local_switches_live(path):
+    c, svc = _app(path, local_app_up(port=1337), {"translator": "keyword"})
+    body = c.post("/api/settings", json={"translator": "local",
+                                         "local_base_url": "http://127.0.0.1:1337/v1"}).json()
+    assert body["active"] == "qwen2.5-7b-instruct (local app)"
+    assert st.load_settings(path)["local_base_url"] == "http://127.0.0.1:1337/v1"
+    assert svc.talk("water please")["translation"]["source"] == "qwen2.5-7b-instruct (local app)"
+
+
+def test_local_models_endpoint(path):
+    c, _ = _app(path, local_app_up(models=("b", "a")), {"translator": "keyword"})
+    assert c.get("/api/settings/local-models").json() == {
+        "reachable": True, "models": ["a", "b"], "base_url": "http://127.0.0.1:1234/v1"}
+    assert c.get("/api/settings/local-models", params={"base_url": "http://127.0.0.1:1337/v1"}).json() == {
+        "reachable": False, "models": [], "base_url": "http://127.0.0.1:1337/v1"}
+
+
+def test_local_models_nothing_running(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    assert c.get("/api/settings/local-models").json() == {"reachable": False, "models": [], "base_url": None}
+
+
+@pytest.mark.parametrize("url", ["https://api.openai.com/v1", "http://192.168.1.5:1234/v1", "ftp://127.0.0.1/v1"])
+def test_local_url_must_be_this_computer(path, url):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    assert c.post("/api/settings", json={"local_base_url": url}).status_code == 422
+    assert c.get("/api/settings/local-models", params={"base_url": url}).status_code == 422
+    assert st.load_settings(path) == {"translator": "keyword"}

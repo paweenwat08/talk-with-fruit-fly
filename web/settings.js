@@ -9,15 +9,17 @@
   if (!opener) return;
 
   const TRANSLATORS = [
-    ["auto", "Auto", "Uses Claude if a key is set, else Ollama if it is running, else the online API, else keywords."],
+    ["auto", "Auto", "Uses Claude if a key is set, else Ollama, else a local AI app, else the online API, else keywords."],
     ["ollama", "Ollama (local)", "Free and private: a model running on this computer with Ollama."],
-    ["openai", "Online API (OpenAI-compatible)", "OpenAI, Groq, OpenRouter, LM Studio and others: needs a base URL, model and key."],
+    ["local", "Local AI app", "Free and private: a model loaded in LM Studio, Jan or llama.cpp on this computer. No key needed."],
+    ["openai", "Online API (OpenAI-compatible)", "OpenAI, Groq, OpenRouter and others: needs a base URL, model and key."],
     ["claude", "Claude", "Anthropic's Claude: needs an API key."],
     ["keyword", "Keywords", "Free and instant: matches English and Thai word lists. No AI."],
   ];
   const KEY_HELP = "Saved only on this computer (.env.flybrain.json, not uploaded).";
-  const FIELDS = ["translator", "ollama_host", "ollama_model", "openai_base_url", "openai_model",
-    "openai_api_key", "anthropic_api_key"];
+  const FIELDS = ["translator", "ollama_host", "ollama_model", "local_base_url", "local_model",
+    "openai_base_url", "openai_model", "openai_api_key", "anthropic_api_key"];
+  const LOCAL_MISSING = "No local AI app found — open LM Studio or Jan, load a model and start its local server, then refresh";
 
   const SVG = (paths) => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + paths + "</svg>";
   const X = SVG('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>');
@@ -73,6 +75,15 @@
     '<p class="field-error" id="s-ollama_model-err"></p></div>' +
     '<details class="advanced"><summary>Advanced</summary>' +
     textField("ollama_host", "Ollama host", "url", ' placeholder="http://127.0.0.1:11434"') + "</details></section>" +
+    '<section aria-labelledby="s-local-title"><h3 id="s-local-title">Local AI app</h3>' +
+    '<p class="helper">In LM Studio, Jan or llama.cpp: load a model and start its local server.</p>' +
+    '<div class="preset-row" id="local-presets" role="group" aria-label="Fill in the address for"></div>' +
+    textField("local_base_url", "App address", "url", ' placeholder="Found automatically"') +
+    '<div class="field"><label for="s-local_model">Model</label><div class="field-row">' +
+    '<select id="s-local_model" name="local_model" aria-describedby="s-local-status s-local_model-err"></select>' +
+    '<button type="button" class="ghost" id="local-refresh">' + REFRESH + "Refresh</button></div>" +
+    '<p class="helper" id="s-local-status" aria-live="polite"></p>' +
+    '<p class="field-error" id="s-local_model-err"></p></div></section>' +
     '<section aria-labelledby="s-openai-title"><h3 id="s-openai-title">Online API (OpenAI-compatible)</h3>' +
     textField("openai_base_url", "Base URL", "url", ' placeholder="https://api.openai.com/v1"') +
     textField("openai_model", "Model", "text") +
@@ -92,6 +103,8 @@
   const statusEl = $("#settings-status");
   const activeEl = $("#settings-active");
   const modelSelect = $("#s-ollama_model");
+  const localSelect = $("#s-local_model");
+  const localStatus = $("#s-local-status");
   const ollamaStatus = $("#s-ollama-status");
   const saveBtn = $("#settings-save");
   const testBtn = $("#settings-test");
@@ -183,7 +196,20 @@
     $("#s-ollama_host").value = v.ollama_host || "";
     $("#s-openai_base_url").value = v.openai_base_url || "";
     $("#s-openai_model").value = v.openai_model || "";
+    $("#s-local_base_url").value = v.local_base_url || "";
     setModelOptions(lastModels, v.ollama_model);
+    setLocalOptions(lastLocal, v.local_model);
+    const presetBox = $("#local-presets");
+    if (!presetBox.children.length) {
+      for (const p of v.local_presets || []) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "ghost preset";
+        b.dataset.url = p.url;
+        b.textContent = p.name;
+        presetBox.append(b);
+      }
+    }
     for (const field of ["openai_api_key", "anthropic_api_key"]) {
       const box = drawer.querySelector('[data-key="' + field + '"]');
       const source = (v.sources || {})[field];
@@ -208,6 +234,25 @@
     if (current) modelSelect.value = current;
   }
 
+  let lastLocal = [];
+  function setLocalOptions(models, current) {
+    lastLocal = models;
+    localSelect.replaceChildren();
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = "First loaded model";
+    localSelect.append(first);
+    const names = [...models];
+    if (current && !names.includes(current)) names.unshift(current);
+    for (const name of names) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name + (models.includes(name) || !models.length ? "" : " (not loaded)");
+      localSelect.append(o);
+    }
+    localSelect.value = current || "";
+  }
+
   // ---------- network ----------
 
   async function load() {
@@ -221,6 +266,36 @@
       setStatus("Could not load settings.", true);
     }
     refreshModels();
+    refreshLocal();
+  }
+
+  async function refreshLocal() {
+    const btn = $("#local-refresh");
+    const typed = $("#s-local_base_url").value.trim();
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    localStatus.textContent = "Looking for a local AI app…";
+    const current = dirty.has("local_model") ? localSelect.value : view && view.local_model;
+    try {
+      const r = await fetch("/api/settings/local-models" + (typed ? "?base_url=" + encodeURIComponent(typed) : ""));
+      if (r.status === 422) {
+        setLocalOptions([], current);
+        fieldError("local_base_url", "Must be an app on this computer (http://127.0.0.1:…)");
+        localStatus.textContent = "";
+        return;
+      }
+      const data = await r.json();
+      setLocalOptions(data.reachable ? data.models : [], current);
+      if (!data.reachable) localStatus.textContent = LOCAL_MISSING;
+      else if (!data.models.length) localStatus.textContent = "The app is running at " + data.base_url + " but has no model loaded.";
+      else localStatus.textContent = data.models.length + (data.models.length === 1 ? " model" : " models") +
+        " loaded at " + data.base_url + ".";
+    } catch (e) {
+      localStatus.textContent = LOCAL_MISSING;
+    } finally {
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+    }
   }
 
   async function refreshModels() {
@@ -309,13 +384,14 @@
   });
   form.addEventListener("change", (e) => {
     if (FIELDS.includes(e.target.name)) dirty.add(e.target.name);
+    if (e.target.name === "local_base_url") refreshLocal();
   });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearErrors();
     let bad = false;
-    for (const field of ["ollama_host", "openai_base_url"]) {
+    for (const field of ["ollama_host", "local_base_url", "openai_base_url"]) {
       if (!validUrl($("#s-" + field).value.trim())) {
         fieldError(field, "Must start with http:// or https://");
         if (field === "ollama_host") drawer.querySelector(".advanced").open = true;
@@ -362,6 +438,16 @@
       return;
     }
     if (e.target.closest("#ollama-refresh")) refreshModels();
+    if (e.target.closest("#local-refresh")) refreshLocal();
+    const preset = e.target.closest(".preset");
+    if (preset) {
+      const input = $("#s-local_base_url");
+      input.value = preset.dataset.url;
+      input.removeAttribute("aria-invalid");
+      $("#s-local_base_url-err").textContent = "";
+      dirty.add("local_base_url");
+      refreshLocal();
+    }
   });
 
   function chip(c) {
