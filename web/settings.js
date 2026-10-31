@@ -9,10 +9,10 @@
   if (!opener) return;
 
   const TRANSLATORS = [
-    ["auto", "Auto", "Uses Claude if a key is set, else Ollama, else a local AI app, else the online API, else keywords."],
-    ["ollama", "Ollama (local)", "Free and private: a model running on this computer with Ollama."],
-    ["local", "Local AI app", "Free and private: a model loaded in LM Studio, Jan or llama.cpp on this computer. No key needed."],
-    ["openai", "Online API (OpenAI-compatible)", "OpenAI, Groq, OpenRouter and others: needs a base URL, model and key."],
+    ["auto", "Auto", "Picks for you: Claude if a key is set, else Ollama, else a local AI app, else the online API, else keywords."],
+    ["ollama", "Ollama", "Ollama (local). Free and private: a model running on this computer with Ollama."],
+    ["local", "Local app", "Local AI app. Free and private: a model loaded in LM Studio, Jan or llama.cpp on this computer. No key needed."],
+    ["openai", "Online API", "Online API (OpenAI-compatible): OpenAI, Groq, OpenRouter and others. Needs a base URL, model and key."],
     ["claude", "Claude", "Anthropic's Claude: needs an API key."],
     ["keyword", "Keywords", "Free and instant: matches English and Thai word lists. No AI."],
   ];
@@ -26,9 +26,9 @@
   const REFRESH = SVG('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>');
 
   function choices() {
-    return TRANSLATORS.map(([v, name, help]) =>
-      '<label class="choice"><input type="radio" name="translator" value="' + v + '" aria-describedby="tr-help-' + v + '">' +
-      '<span class="choice-name">' + name + '</span><span class="choice-help" id="tr-help-' + v + '">' + help + "</span></label>").join("");
+    return TRANSLATORS.map(([v, name]) =>
+      '<label class="seg-item"><input type="radio" name="translator" value="' + v + '" aria-describedby="tr-help">' +
+      name + "</label>").join("");
   }
 
   function keyBlock(field, label) {
@@ -64,10 +64,11 @@
     '<div class="drawer-head"><h2 id="settings-title">Settings</h2>' +
     '<button type="button" class="icon-btn" id="settings-close" aria-label="Close settings">' + X + "</button></div>" +
     '<form id="settings-form" class="drawer-body" novalidate>' +
-    '<fieldset><legend>Translator</legend>' + choices() + "</fieldset>" +
     '<p class="active-line" aria-live="polite">Currently using: <strong id="settings-active">…</strong></p>' +
+    '<fieldset><legend>Translate with</legend><div class="seg">' + choices() + "</div>" +
+    '<p class="choice-help" id="tr-help"></p></fieldset>' +
     '<p class="field-error" id="s-translator-err"></p>' +
-    '<section aria-labelledby="s-ollama-title"><h3 id="s-ollama-title">Ollama (local)</h3>' +
+    '<section data-for="ollama" aria-labelledby="s-ollama-title"><h3 id="s-ollama-title">Ollama (local)</h3>' +
     '<div class="field"><label for="s-ollama_model">Model</label><div class="field-row">' +
     '<select id="s-ollama_model" name="ollama_model" aria-describedby="s-ollama-status s-ollama_model-err"></select>' +
     '<button type="button" class="ghost" id="ollama-refresh">' + REFRESH + "Refresh</button></div>" +
@@ -75,7 +76,7 @@
     '<p class="field-error" id="s-ollama_model-err"></p></div>' +
     '<details class="advanced"><summary>Advanced</summary>' +
     textField("ollama_host", "Ollama host", "url", ' placeholder="http://127.0.0.1:11434"') + "</details></section>" +
-    '<section aria-labelledby="s-local-title"><h3 id="s-local-title">Local AI app</h3>' +
+    '<section data-for="local" aria-labelledby="s-local-title"><h3 id="s-local-title">Local AI app</h3>' +
     '<p class="helper">In LM Studio, Jan or llama.cpp: load a model and start its local server.</p>' +
     '<div class="preset-row" id="local-presets" role="group" aria-label="Fill in the address for"></div>' +
     textField("local_base_url", "App address", "url", ' placeholder="Found automatically"') +
@@ -84,11 +85,11 @@
     '<button type="button" class="ghost" id="local-refresh">' + REFRESH + "Refresh</button></div>" +
     '<p class="helper" id="s-local-status" aria-live="polite"></p>' +
     '<p class="field-error" id="s-local_model-err"></p></div></section>' +
-    '<section aria-labelledby="s-openai-title"><h3 id="s-openai-title">Online API (OpenAI-compatible)</h3>' +
+    '<section data-for="openai" aria-labelledby="s-openai-title"><h3 id="s-openai-title">Online API (OpenAI-compatible)</h3>' +
     textField("openai_base_url", "Base URL", "url", ' placeholder="https://api.openai.com/v1"') +
     textField("openai_model", "Model", "text") +
     keyBlock("openai_api_key", "API key") + "</section>" +
-    '<section aria-labelledby="s-claude-title"><h3 id="s-claude-title">Claude</h3>' +
+    '<section data-for="claude" aria-labelledby="s-claude-title"><h3 id="s-claude-title">Claude</h3>' +
     keyBlock("anthropic_api_key", "API key (optional)") + "</section>" +
     '<div class="test-result" id="settings-test-result" aria-live="polite"></div>' +
     "</form>" +
@@ -181,7 +182,16 @@
     for (const i of drawer.querySelectorAll("[aria-invalid]")) i.removeAttribute("aria-invalid");
   }
 
+  // only the chosen translator's settings are shown
+  function showFor(value) {
+    const t = TRANSLATORS.find((x) => x[0] === value);
+    $("#tr-help").textContent = t ? t[2] : "";
+    for (const sec of drawer.querySelectorAll("section[data-for]")) sec.hidden = sec.dataset.for !== value;
+  }
+
   function fieldError(field, msg) {
+    const sec = ($("#s-" + field) || drawer).closest("section[data-for]");
+    if (sec) sec.hidden = false;
     const p = $("#s-" + field + "-err");
     if (p) p.textContent = msg;
     const input = $("#s-" + field);
@@ -193,6 +203,7 @@
     dirty.clear();
     activeEl.textContent = v.active || "unknown";
     for (const r of drawer.querySelectorAll('input[name="translator"]')) r.checked = r.value === v.translator;
+    showFor(v.translator);
     $("#s-ollama_host").value = v.ollama_host || "";
     $("#s-openai_base_url").value = v.openai_base_url || "";
     $("#s-openai_model").value = v.openai_model || "";
@@ -384,6 +395,7 @@
   });
   form.addEventListener("change", (e) => {
     if (FIELDS.includes(e.target.name)) dirty.add(e.target.name);
+    if (e.target.name === "translator") showFor(e.target.value);
     if (e.target.name === "local_base_url") refreshLocal();
   });
 

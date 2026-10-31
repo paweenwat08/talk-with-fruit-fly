@@ -76,6 +76,19 @@ function makeFly() {
   return svg;
 }
 
+// the fly on its grid "specimen" panel; live: "Simulated" or "Simulating…"
+function specimen(fly, live) {
+  const panel = el("div", "specimen");
+  const bar = el("div", "spec-bar");
+  bar.setAttribute("aria-hidden", "true");
+  bar.append(el("span", null, "Specimen · D. melanogaster"), el("span", "spec-live", live));
+  const scale = el("span", "spec-scale");
+  scale.setAttribute("aria-hidden", "true");
+  scale.append(el("i"), document.createTextNode("0.5 mm"));
+  panel.append(bar, fly, scale);
+  return panel;
+}
+
 function part(svg, name) {
   return svg.querySelector('[data-part="' + name + '"]');
 }
@@ -129,7 +142,7 @@ function showThinking(card, text) {
   card.setAttribute("aria-busy", "true");
   const fly = makeFly();
   fly.setAttribute("aria-label", "Fly illustration: waiting for the simulation");
-  card.append(fly);
+  card.append(specimen(fly, "Simulating…"));
   const status = el("p", "status");
   status.append(el("span", "dots", ""), document.createTextNode(text));
   card.append(status);
@@ -146,7 +159,6 @@ const BEHAVIOR_WORDS = {
 
 function plainSummary(behaviors) {
   const box = el("div", "plain-summary");
-  box.append(el("p", "plain-title", "In plain words"));
   const active = (behaviors || []).filter((b) => b.state !== "none");
   const lines = active.map((b) => (BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
     b.label + (b.state === "up" ? " switched on." : " was held back."));
@@ -177,12 +189,12 @@ function translationChips(translation) {
 
 function behaviorLine(b) {
   const p = el("p", "behavior behavior-" + b.state);
-  const label = el("strong", null, b.label);
-  p.append(label);
-  if (b.state === "suppressed") p.append(el("span", "tag tag-suppressed", "suppressed"));
+  const name = el("span", "behavior-name");
+  name.append(el("strong", null, b.label),
+    el("span", "tag tag-" + b.state, b.state === "up" ? "active" : "suppressed"));
   const parts = (b.readout || []).map((r) =>
-    r.name + " " + fmtHz(r.rate_hz) + " ± " + fmtHz(r.std_hz) + " Hz (baseline " + fmtHz(r.baseline_hz) + ")");
-  p.append(document.createTextNode(" · " + parts.join(", ")));
+    r.name + " " + fmtHz(r.rate_hz) + " ± " + fmtHz(r.std_hz) + " Hz · baseline " + fmtHz(r.baseline_hz));
+  p.append(name, el("span", "behavior-data", parts.join(", ")));
   return p;
 }
 
@@ -309,7 +321,8 @@ function renderBody(response, card) {
   card.replaceChildren();
   card.removeAttribute("aria-busy");
   const fly = makeFly();
-  card.append(fly);
+  const panel = specimen(fly, "Simulated");
+  card.append(panel);
 
   const translation = res.translation || { channels: [], unmapped: null };
 
@@ -320,6 +333,7 @@ function renderBody(response, card) {
       "Something went wrong: " + reason + (/[.!?…]$/.test(reason) ? "" : ".")));
     card.append(el("p", "hint", "The channel chips below the thread still work: they stimulate the brain directly, without the AI translator."));
     fly.setAttribute("aria-label", "Fly illustration: no result");
+    panel.querySelector(".spec-live").textContent = "No result";
     return card;
   }
 
@@ -331,6 +345,7 @@ function renderBody(response, card) {
     card.append(el("p", "hint", "The model only has the inputs below. Try one of these:"));
     card.append(examplePrompts());
     fly.setAttribute("aria-label", "Fly illustration: nothing sensed");
+    panel.querySelector(".spec-live").textContent = "Nothing sensed";
     return card;
   }
 
