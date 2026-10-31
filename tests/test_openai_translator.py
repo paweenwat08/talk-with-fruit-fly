@@ -91,3 +91,9 @@ def test_reasoning_and_fences_stripped(config, wrap):
     f = Fake(wrap.replace("{payload}", payload))
     plan = openai_compat.translate("x", config, env=ENV, transport=f.transport)
     assert plan.channels == [("water", "high")] and len(f.requests) == 1
+
+
+def test_reply_instruction_asks_for_feelings(config):
+    from flybrain.translators import openai_compat
+    assert '"feelings"' in openai_compat.HOW and '"percent"' in openai_compat.HOW
+    assert "channel" not in openai_compat.HOW and "intensity" not in openai_compat.HOW

@@ -252,3 +252,9 @@ def test_only_unknown_feelings_retries_then_no_channel(config):
     assert plan.channels == [] and plan.feelings == []
     assert plan.unmapped == translator.NO_CHANNEL
     assert len(c.calls) == 2
+
+
+def test_all_zero_feelings_keep_the_reason(config):
+    plan = normalize({"feelings": [{"id": "sweet", "percent": 0}, {"id": "good", "percent": 0}],
+                      "unmapped": "just a greeting"}, config)
+    assert plan.feelings == [] and plan.unmapped == "just a greeting"

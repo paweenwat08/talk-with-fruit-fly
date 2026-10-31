@@ -33,7 +33,7 @@ def test_clean_drops_unknown_and_merges(config):
 
 def test_clean_clamps_and_rounds(config):
     items = [{"id": "fear", "percent": 150}, {"id": "bad", "percent": -5}, {"id": "sweet", "percent": 72.6}]
-    assert feelings.clean(items, config) == [("fear", 100), ("sweet", 73), ("bad", 0)]
+    assert feelings.clean(items, config) == [("fear", 100), ("sweet", 73)]  # -5 clamps to 0: not a feeling
 
 
 def test_clean_rejects_non_numbers(config):
@@ -94,3 +94,8 @@ def test_describe_sends_actual_level(config):
         {"id": "fear", "label": "Fear", "percent": 20, "sends": "looming · high"},
         {"id": "sweet", "label": "Sweet craving", "percent": 10, "sends": "not sent (under 15%)"},
     ]
+
+
+def test_clean_drops_zero_percent(config):
+    items = [{"id": "sweet", "percent": 0}, {"id": "good", "percent": 0.4}, {"id": "fear", "percent": 1}]
+    assert feelings.clean(items, config) == [("fear", 1)]

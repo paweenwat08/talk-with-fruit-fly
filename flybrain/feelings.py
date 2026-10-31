@@ -37,8 +37,8 @@ def load_feelings(path, channel_ids) -> dict[str, Feeling]:
 
 
 def clean(items, config: Config) -> list[tuple[str, int]]:
-    """Known feelings with a numeric percent (rounded, clamped to 0-100), one per id (the higher
-    kept), strongest first. Anything else is dropped."""
+    """Known feelings with a numeric percent (rounded, clamped to 0-100; 0 means absent), one per id
+    (the higher kept), strongest first. Anything else is dropped."""
     best: dict[str, int] = {}
     for item in items or []:
         if not isinstance(item, dict):
@@ -49,6 +49,8 @@ def clean(items, config: Config) -> list[tuple[str, int]]:
         if isinstance(pct, bool) or not isinstance(pct, (int, float)):
             continue
         pct = max(0, min(100, round(pct)))
+        if pct == 0:  # "not at all" (schema-bound models often list every feeling at 0)
+            continue
         best[fid] = max(pct, best.get(fid, pct))
     return sorted(best.items(), key=lambda kv: -kv[1])
 

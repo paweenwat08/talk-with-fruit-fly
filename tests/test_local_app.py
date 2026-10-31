@@ -216,3 +216,7 @@ def test_label_updates_when_the_app_starts_later(config):
     running["up"] = True
     assert t("sugar", config).source == "qwen2.5-7b-instruct (local app)"
     assert t.label == "qwen2.5-7b-instruct (local app)"
+
+
+def test_reply_instruction_asks_for_feelings():
+    assert '"feelings"' in local_app.HOW and "channel" not in local_app.HOW

@@ -10,8 +10,8 @@ from . import _llm
 
 SETTINGS = ("FLYBRAIN_OPENAI_BASE_URL", "FLYBRAIN_OPENAI_API_KEY", "FLYBRAIN_OPENAI_MODEL")
 TIMEOUT_S = 30.0
-HOW = ('Respond only with a JSON object with keys "channels" (a list of {"id": <channel id>, '
-       '"intensity": "low"|"med"|"high"}) and "unmapped" (a short string, or null).')
+HOW = ('Respond only with a JSON object with keys "feelings" (a list of {"id": <feeling id>, '
+       '"percent": <integer 0-100>}) and "unmapped" (a short string, or null).')
 
 
 def configured(env) -> bool:
