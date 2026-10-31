@@ -4,7 +4,7 @@ import time
 from collections import OrderedDict
 from typing import Callable, TypeVar
 
-from flybrain import brain, translator
+from flybrain import brain, feelings, translator
 from flybrain.models import StimulusPlan
 from flybrain.readout import read
 from flybrain.stimulus import apply_floors, plan_to_inputs, settings_for
@@ -62,6 +62,8 @@ class FlyService:
 
     def stimulate(self, channels: list) -> dict:
         plan = StimulusPlan([tuple(c) for c in channels], None)
+        plan.feelings = [(fid, feelings.CHIP_PERCENT[i]) for cid, i in plan.channels
+                         if (fid := feelings.for_channel(self.config, cid))]
         for cid, _ in plan.channels:
             if cid not in self.config.channels:
                 return self._response(plan, error=f"unknown channel: {cid}")
@@ -76,6 +78,7 @@ class FlyService:
                 "channels": [{"id": c, "intensity": i} for c, i in plan.channels],
                 "unmapped": plan.unmapped,
                 "source": plan.source,
+                "feelings": feelings.describe(plan, self.config),
             },
             "reading": reading,
             "sim_info": sim_info,

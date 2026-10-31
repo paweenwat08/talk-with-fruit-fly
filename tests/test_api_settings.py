@@ -108,7 +108,7 @@ def test_live_swap_without_restart(path):
     view = c.post("/api/settings", json={"translator": "keyword"}).json()
     assert view["active"] == "keywords"
     second = c.post("/api/talk", json={"message": "sugar"}).json()
-    assert second["translation"]["source"] == "keywords"
+    assert second["translation"]["source"] == "keywords (fixed strength)"
     assert second["translation"]["channels"] == [{"id": "sugar", "intensity": "med"}]
 
 
@@ -135,7 +135,7 @@ def test_test_endpoint_runs_current_translator_without_simulating(path):
     c, svc = _app(path, ollama_down(), {"translator": "keyword"})
     calls_before = len(svc._simulate.calls)
     body = c.post("/api/settings/test", json={}).json()
-    assert body["source"] == "keywords"
+    assert body["source"] == "keywords (fixed strength)"
     assert body["channels"] == [{"id": "sugar", "intensity": "med"}, {"id": "water", "intensity": "med"}]
     assert body["unmapped"] is None and isinstance(body["seconds"], float)
     assert len(svc._simulate.calls) == calls_before
@@ -293,3 +293,11 @@ def test_local_models_probes_once(path):
     assert c.get("/api/settings/local-models").json()["models"] == ["qwen2.5-7b-instruct"]
     probed = [u for u in calls if u.endswith("/models")]
     assert len(probed) == len(set(probed))  # each app address asked once, not twice
+
+
+def test_settings_test_endpoint_includes_feelings(path):
+    c, _ = _app(path, ollama_down(), {"translator": "keyword"})
+    body = c.post("/api/settings/test", json={}).json()
+    assert body["feelings"] == [
+        {"id": "sweet", "label": "Sweet craving", "percent": 50, "sends": "sugar · med"},
+        {"id": "thirst", "label": "Thirst", "percent": 50, "sends": "water · med"}]

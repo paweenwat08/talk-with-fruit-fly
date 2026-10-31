@@ -4,6 +4,7 @@ import pytest
 import yaml
 
 from flybrain.channels import load_config
+from flybrain.feelings import load_feelings
 from flybrain.translator import NO_CHANNEL
 from flybrain.translators import keyword
 
@@ -14,7 +15,9 @@ REAL_CONFIG = Path(__file__).resolve().parents[1] / "config" / "channels.yaml"
 def config():
     raw = yaml.safe_load(REAL_CONFIG.read_text(encoding="utf-8"))
     ids = [int(i) for e in raw["channels"].values() for i in e["root_ids"]]
-    return load_config(REAL_CONFIG, {i: n for n, i in enumerate(ids)})
+    cfg = load_config(REAL_CONFIG, {i: n for n, i in enumerate(ids)})
+    cfg.feelings = load_feelings(REAL_CONFIG.parent / "feelings.yaml", cfg.channels)
+    return cfg
 
 
 def ids(plan):
@@ -82,7 +85,7 @@ def test_cue_applies_to_whole_message(config):
 
 
 def test_source_label(config):
-    assert keyword.translate("sugar", config).source == "keywords"
+    assert keyword.translate("sugar", config).source == "keywords (fixed strength)"
     assert keyword.translate("hello", config).source == "keywords"
 
 
@@ -106,3 +109,15 @@ def test_thai_guards_come_from_config(config):
     from dataclasses import replace
     cfg = replace(config, keyword_guards={})
     assert ids(keyword.translate("น้ำใจ", cfg)) == ["water"]
+
+
+def test_keywords_produce_fixed_feelings(config):
+    plan = keyword.translate("here's some sugar water", config)
+    assert sorted(plan.feelings) == [("sweet", 50), ("thirst", 50)]
+    assert sorted(plan.channels) == [("sugar", "med"), ("water", "med")]
+    assert plan.source == "keywords (fixed strength)"
+
+
+def test_keyword_feeling_matches_a_detected_level(config):
+    plan = keyword.translate("lots of sugar", config)
+    assert plan.channels == [("sugar", "high")] and plan.feelings == [("sweet", 85)]

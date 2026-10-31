@@ -91,7 +91,7 @@ def test_unmapped_skips_simulation():
     out = svc.talk("hi")
     assert len(sim.calls) == 1
     assert out["reading"] is None and out["sim_info"] is None and out["error"] is None
-    assert out["translation"] == {"channels": [], "unmapped": "blah", "source": None}
+    assert out["translation"] == {"channels": [], "unmapped": "blah", "source": None, "feelings": []}
 
 
 def test_cache_hit():
@@ -255,3 +255,29 @@ def test_stimulate_and_unavailable_have_no_source():
         raise translator.TranslatorUnavailable("no key")
     assert _svc(Sim()).stimulate([("sugar", "low")])["translation"]["source"] is None
     assert _svc(Sim(), boom).talk("x")["translation"]["source"] is None
+
+
+# -- feelings (feeling layer, part 1) ----------------------------------------------
+
+def test_chip_feeling_matches_level():
+    out = _svc(Sim()).stimulate([("looming", "high")])
+    assert out["translation"]["feelings"] == [
+        {"id": "fear", "label": "Fear", "percent": 85, "sends": "looming · high"}]
+
+
+def test_floor_shows_level_actually_sent():
+    plan = StimulusPlan([("antenna_touch", "low")], None, feelings=[("touch", 20)])
+    out = _svc(Sim(), lambda t, c: plan).talk("a light touch")
+    assert out["translation"]["feelings"][0]["sends"] == "antenna_touch · high"
+
+
+def test_feelings_only_skips_simulation():
+    sim = Sim()
+    plan = StimulusPlan([], None, feelings=[("bad", 85), ("sweet", 10)])
+    out = _svc(sim, lambda t, c: plan).talk("I feel bad")
+    assert len(sim.calls) == 1  # the baseline only
+    assert out["reading"] is None and out["error"] is None
+    assert out["translation"]["unmapped"] is None
+    assert out["translation"]["feelings"] == [
+        {"id": "bad", "label": "Bad", "percent": 85, "sends": None},
+        {"id": "sweet", "label": "Sweet craving", "percent": 10, "sends": "not sent (under 15%)"}]

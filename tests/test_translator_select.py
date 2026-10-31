@@ -72,7 +72,7 @@ def test_auto_keyword_last(config):
     assert t.backend == "keyword"
     plan = t("sugar water", config)
     assert sorted(plan.channels) == [("sugar", "med"), ("water", "med")]
-    assert plan.source == "keywords"
+    assert plan.source == "keywords (fixed strength)"
 
 
 def test_auto_is_explicit_default(config):

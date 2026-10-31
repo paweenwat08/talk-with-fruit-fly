@@ -13,6 +13,7 @@ WEIGHTS_NPZ = PROJECT_ROOT / "data" / "processed" / "brain_weights.npz"
 NEURON_INDEX = PROJECT_ROOT / "data" / "processed" / "neuron_index.parquet"
 CHANNELS_YAML = PROJECT_ROOT / "config" / "channels.yaml"
 MEMORY_YAML = PROJECT_ROOT / "config" / "memory.yaml"
+FEELINGS_YAML = PROJECT_ROOT / "config" / "feelings.yaml"
 DEFAULT_VAULT = PROJECT_ROOT / "fruitflyVault"
 WEB_DIR = PROJECT_ROOT / "web"
 
@@ -144,12 +145,14 @@ def _load_services():
     if not (WEIGHTS_NPZ.exists() and NEURON_INDEX.exists()):
         raise SystemExit(MISSING_MSG)
     from flybrain.channels import load_config
+    from flybrain.feelings import load_feelings
     from flybrain.models import SimSettings
     from flybrain.service import FlyService
     from flybrain.weights import load_weights
 
     weights = load_weights(WEIGHTS_NPZ, NEURON_INDEX)
     config = load_config(CHANNELS_YAML, weights.index_of)
+    config.feelings = load_feelings(FEELINGS_YAML, config.channels)
     translate = _translate_fn()
     translate.current()  # pick the translator at startup, as before (auto probes Ollama once)
     service = FlyService(weights, config, SimSettings(), translate_fn=translate)
@@ -270,7 +273,7 @@ def _settings_routes(app: FastAPI, service, active) -> None:
     into the settings file and are never sent back."""
     import time
 
-    from flybrain import settings
+    from flybrain import feelings, settings
     from flybrain.translators import local_app, ollama
 
     presets = [{"name": n, "url": u} for n, u in local_app.PRESETS]
@@ -327,4 +330,5 @@ def _settings_routes(app: FastAPI, service, active) -> None:
         plan = active(text, service.config)
         return {"source": plan.source,
                 "channels": [{"id": c, "intensity": i} for c, i in plan.channels],
+                "feelings": feelings.describe(plan, service.config),
                 "unmapped": plan.unmapped, "seconds": round(time.perf_counter() - start, 2)}
