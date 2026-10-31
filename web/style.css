@@ -289,6 +289,14 @@ a { color: var(--accent); }
 }
 .tag-suppressed { color: var(--suppressed); border: 1px solid currentColor; }
 
+.plain-summary {
+  margin: 4px 0 12px; padding: 12px 14px;
+  background: var(--accent-soft); border-radius: var(--radius-sm);
+}
+.plain-summary p { margin: 0 0 6px; }
+.plain-summary p:last-child { margin-bottom: 0; }
+.plain-title { font-weight: 700; font-size: 0.875rem; color: var(--accent); }
+
 .details { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px; }
 .details summary {
   cursor: pointer;
