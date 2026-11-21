@@ -93,6 +93,9 @@ const TH = {
   "{b} was held back.": "{b} ถูกยับยั้ง",
   "The fly heard you, but didn't move.": "แมลงวันได้ยินคุณ แต่ไม่ขยับ",
   "No visible reaction.": "ไม่มีปฏิกิริยาที่มองเห็น",
+  "It doesn't like that: bitter holds back eating, but there's no movement to see.":
+    "มันไม่ชอบ: รสขมยับยั้งการกิน แต่ไม่มีการขยับให้เห็น",
+  "Remembers '{w}' → {v} (PI {pi}) — Lab memory-centre model": "จำคำว่า '{w}' ได้ → {v} (PI {pi}) — แบบจำลองศูนย์ความจำในแล็บ",
   "translated by {src}": "แปลโดย {src}",
   "You sent a sense directly": "คุณส่งประสาทสัมผัสโดยตรง",
   "Feelings in your words": "ความรู้สึกในคำพูดของคุณ",
