@@ -408,9 +408,38 @@ function memoryLines(memories) {
   return box;
 }
 
+// the brain's pick among the answers trained in the Lab (design 2026-11-21-train-to-answer)
+function answerBlock(a) {
+  const box = el("div", "answer-block");
+  const n = Number(a.n) || 0;
+  const votes = Number((a.counts || {})[a.winner]) || 0;
+  const word = el("p", "answer-word", t("The fly answers:") + " ");
+  word.append(el("strong", null, a.winner));
+  box.append(word, el("p", "answer-votes", t("{a} of {n} flies picked it", { a: votes, n })));
+  const bars = el("ul", "answer-bars");
+  bars.setAttribute("aria-hidden", "true");  // the line above says it in words
+  for (const [opt, count] of Object.entries(a.counts || {})) {
+    const li = el("li");
+    const bar = el("span", "bar");
+    const fill = el("i");
+    fill.style.width = (n ? (100 * (Number(count) || 0)) / n : 0) + "%";
+    bar.append(fill);
+    li.append(el("span", null, opt), bar, el("span", "num", count));
+    bars.append(li);
+  }
+  box.append(bars, el("p", "answer-how",
+    t("The app found '{cue}' in your message; the brain chose from the answers you trained.", { cue: a.cue })));
+  return box;
+}
+
 // response: the JSON from /api/talk or /api/stimulate.
 function renderCard(response, card) {
   card = renderBody(response, card);
+  const answer = response && !response.error && response.answer;
+  if (answer && answer.winner) {
+    const panel = card.querySelector(":scope > .specimen");
+    card.insertBefore(answerBlock(answer), panel ? panel.nextSibling : card.firstChild);
+  }
   const memories = (response && response.memories) || [];
   if (memories.length) {
     const lines = memoryLines(memories);
