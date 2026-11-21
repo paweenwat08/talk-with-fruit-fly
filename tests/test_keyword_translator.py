@@ -64,11 +64,59 @@ def test_channels(config, text, expected):
 @pytest.mark.parametrize("text", ["no sugar please", "ไม่มีน้ำตาล", "how do you feel?",
                                   "ไม่ใช่น้ำ", "without any honey", "sugarless thoughts",
                                   "you're a fruit fly", "is it coming?", "ยากมาก", "มือถือ", "น้ำใจ",
-                                  "น้ำหนักเท่าไร", "น้ำเสียงดี", "น้ำตาไหล", "ลูกกลม", "not bitter"])
-def test_unmapped(config, text):
+                                  "น้ำหนักเท่าไร", "น้ำตาไหล", "ลูกกลม", "not bitter"])
+def test_no_sense_is_heard_as_a_voice(config, text):
     plan = keyword.translate(text, config)
-    assert plan.channels == []
-    assert plan.unmapped == NO_CHANNEL
+    assert ids(plan) == ["hearing"]
+    assert plan.unmapped is None and [f for f, _ in plan.feelings] == ["voice"]
+
+
+def test_unmapped_without_hearing(config):
+    from dataclasses import replace
+    cfg = replace(config, channels={k: v for k, v in config.channels.items() if k != "hearing"})
+    plan = keyword.translate("how do you feel?", cfg)
+    assert plan.channels == [] and plan.unmapped == NO_CHANNEL
+
+
+@pytest.mark.parametrize("text,feeling,channel", [
+    ("good job!", "good", "sugar"),
+    ("I love you", "good", "sugar"),
+    ("น่ารักจัง", "good", "sugar"),
+    ("bad fly!", "bad", "bitter"),
+    ("go away", "bad", "bitter"),
+    ("เกลียดแก", "bad", "bitter"),
+    ("ไม่ดีเลย", "bad", "bitter"),
+])
+def test_mood_keywords_send_a_little_taste(config, text, feeling, channel):
+    plan = keyword.translate(text, config)
+    assert plan.channels == [(channel, "low")]  # Good/Bad are capped at low
+    assert plan.feelings == [(feeling, 50)]
+
+
+def test_mood_does_not_weaken_a_real_taste(config):
+    plan = keyword.translate("I love honey", config)
+    assert plan.channels == [("sugar", "med")]
+    assert sorted(plan.feelings) == [("good", 50), ("sweet", 50)]
+
+
+def test_hunger_cannot_be_felt_so_it_is_heard(config):
+    plan = keyword.translate("are you hungry?", config)
+    assert plan.channels == [("hearing", "med")]
+    assert sorted(plan.feelings) == [("hunger", 50), ("voice", 50)]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("there's a spider behind you", ["looming"]),
+    ("here's a piece of rotten fruit", ["bitter"]),
+    ("I'll give you wine", ["sugar"]),
+    ("it's raining outside", ["water"]),
+    ("สวัสดี", ["hearing"]),          # ดี (good) inside สวัสดี doesn't fire
+    ("หิวน้ำไหม", ["water"]),           # หิว (hunger) inside หิวน้ำ doesn't fire
+    ("ผีเสื้อสวย", ["sugar"]),          # ผีเสื้อ is a butterfly, not a ghost; สวย is Good
+    ("you're a fruit fly", ["hearing"]),
+])
+def test_everyday_messages(config, text, expected):
+    assert ids(keyword.translate(text, config)) == expected
 
 
 @pytest.mark.parametrize("text,channel,intensity", [
@@ -91,7 +139,7 @@ def test_cue_applies_to_whole_message(config):
 
 def test_source_label(config):
     assert keyword.translate("sugar", config).source == "keywords · fixed strength"
-    assert keyword.translate("how do you feel?", config).source == "keywords"
+    assert keyword.translate("how do you feel?", config).source == "keywords · fixed strength"
 
 
 def test_disabled_channel_never_returned(config):

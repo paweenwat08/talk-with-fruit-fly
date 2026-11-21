@@ -49,6 +49,7 @@ class Feeling:
     meaning: str  # given to the AI translators
     channel: str | None  # the sense it sends, or None: "the fly can't feel this yet"
     max_level: str | None = None  # strongest level it may send (low|med|high); None = no cap
+    keywords: dict = field(default_factory=dict)  # {"en"|"th": [str]} for the keyword translator
 
 
 @dataclass

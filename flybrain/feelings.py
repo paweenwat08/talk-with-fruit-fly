@@ -39,7 +39,7 @@ def load_feelings(path, channel_ids) -> dict[str, Feeling]:
         cap = entry.get("max_level")
         if cap is not None and cap not in _ORDER:
             raise ValueError(f"feeling '{fid}' has max_level {cap!r}, not low/med/high")
-        out[fid] = Feeling(fid, entry["label"], entry["meaning"], channel, cap)
+        out[fid] = Feeling(fid, entry["label"], entry["meaning"], channel, cap, entry.get("keywords") or {})
     return out
 
 

@@ -15,8 +15,10 @@ channels:
     example: "Here's a drop of sugar water"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
       en: [sugar, sweet, candy, candies, honey, juice, syrup, dessert, cake, sugary, banana, apple, mango,
-           grape, peach, strawberry, berries, ripe fruit]
-      th: [น้ำตาล, หวาน, ขนม, น้ำผึ้ง, ผลไม้, เงาะ]
+           grape, peach, strawberry, berries, ripe fruit, wine, beer, cookie, chocolate,
+           ice cream, sweets, food, eat, snack, treat, nectar, soda]
+      th: [น้ำตาล, หวาน, ขนม, น้ำผึ้ง, ผลไม้, เงาะ, กิน, อาหาร, ไวน์, เบียร์, ช็อกโกแลต, ไอศกรีม, เค้ก,
+           กล้วย, มะม่วง]
     meaning: "Sweet taste on the proboscis: labellar sugar-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940624963786, 720575940630233916, 720575940637568838, 720575940638202345,
@@ -32,8 +34,8 @@ channels:
     emoji: "💧"
     example: "Have a sip of plain water"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [water, drink, wet, thirsty, sip]
-      th: [น้ำ, ดื่ม, เปียก]
+      en: [water, drink, wet, thirsty, sip, rain, raining, splash, puddle, dew, bath, shower]
+      th: [น้ำ, ดื่ม, เปียก, ฝน, หิวน้ำ, กินน้ำ]
     meaning: "Water taste on the proboscis: labellar water-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940612950568, 720575940631898285, 720575940606002609, 720575940612579053,
@@ -49,8 +51,10 @@ channels:
     emoji: "🍋"
     example: "This tastes bitter and nasty"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [bitter, coffee, yuck, gross, medicine, quinine]
-      th: [ขม, กินยา, ทานยา, ยาเม็ด, ยาน้ำ, ยาขม, กาแฟ]
+      en: [bitter, coffee, yuck, yucky, gross, medicine, quinine, rotten, spoiled, poison, poisonous,
+           disgusting, nasty, eww, sour, lemon, soap]
+      th: [ขม, กินยา, ทานยา, ยาเม็ด, ยาน้ำ, ยาขม, กาแฟ, เน่า, บูด, ยาพิษ, พิษ, เปรี้ยว, มะนาว, แหวะ,
+           ขยะแขยง, สบู่]
     meaning: "Bitter taste on the proboscis: labellar bitter-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940621778381, 720575940602353632, 720575940617094208, 720575940619197093,
@@ -68,8 +72,9 @@ channels:
     emoji: "🌬️"
     example: "I'm blowing on your antennae"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [antenna, antennae, touch, poke, blow, blowing, wind, tickle]
-      th: [หนวด, จับ, แตะ, เป่า, ลม]
+      en: [antenna, antennae, touch, poke, pokes, blow, blowing, wind, tickle, pet, stroke, pat, rub,
+           brush, tap, nudge, push, hug, kiss, breeze, fan]
+      th: [หนวด, จับ, แตะ, เป่า, ลม, ลูบ, สัมผัส, กอด, พัด, สะกิด, จิ้ม]
     meaning: "Touch or wind on the antennae: Johnston's organ mechanosensory neurons (JO-CE, JO-F, JO-D/m) used for antennal grooming"
     root_ids: [
       720575940619341105, 720575940630122015, 720575940611061526, 720575940615848788,
@@ -120,8 +125,9 @@ channels:
     example: "A big shadow is coming at you!"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
       en: [shadow, swat, swatter, fly swatter, danger, predator, bird, coming at you, here comes, incoming,
-           approaching, watch out, look out, attack, run away]
-      th: [เงา, ตบ, อันตราย, นก, ไม้ตีแมลงวัน, ระวัง]
+           approaching, watch out, look out, attack, run away, spider, wasp, frog, lizard, gecko,
+           monster, boo, chase, chasing, catch, scary, hunt, trap, behind you]
+      th: [เงา, ตบ, อันตราย, นก, ไม้ตีแมลงวัน, ระวัง, แมงมุม, จิ้งจก, ตุ๊กแก, กบ, ผี, ไล่, หนีไป]
     meaning: "A dark object rapidly approaching: LPLC2 and LC4 looming-sensitive visual projection neurons (both sides)"
     root_ids: [
       720575940603989420, 720575940605825666, 720575940606126438, 720575940606217138,
@@ -327,9 +333,9 @@ channels:
     note: "shortcut: a typed message stands for sound at the antennae; the model has no ears for words"
 
 # Thai words that contain a keyword but mean something else (น้ำใจ "kindness" holds น้ำ "water",
-# กลม "round" holds ลม "wind"). The keyword translator consumes them first and maps them to nothing.
+# กลม "round" holds ลม "wind", ผีเสื้อ "butterfly" holds ผี "ghost"). The keyword translator consumes them first and maps them to nothing.
 keyword_guards:
-  th: [น้ำใจ, น้ำหนัก, น้ำเสียง, น้ำตา, กลม]
+  th: [น้ำใจ, น้ำหนัก, น้ำเสียง, น้ำตา, กลม, ผีเสื้อ]
 
 behaviors:
   feeding:
