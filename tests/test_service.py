@@ -235,7 +235,7 @@ def test_cache_and_baseline_drop_whole_brain_trial_hz():
     out = svc.talk("sugar")
     assert out["error"] is None and out["reading"] is not None
     assert svc.baseline.trial_hz is None
-    assert svc._cache and all(r.trial_hz is None for r in svc._cache.values())
+    assert svc._cache and all(r.trial_hz is None for r, _ in svc._cache.values())
 
 
 def test_talk_reports_translation_source():
@@ -307,3 +307,56 @@ def test_chip_bar_matches_floored_level():
     out = _svc(Sim()).stimulate([("antenna_touch", "low")])
     assert out["translation"]["feelings"] == [
         {"id": "touch", "label": "Touch", "percent": 85, "sends": "antenna_touch · high"}]
+
+
+# -- brain map activity ------------------------------------------------------------------
+
+class BinSim(Sim):
+    """Sim that also returns 50 ms bins, like the real simulator."""
+
+    def __call__(self, weights, inputs, settings):
+        r = super().__call__(weights, inputs, settings)
+        bins = np.zeros((N, 2), dtype=np.uint16)
+        bins[:, 0] = (r.mean_hz > 0) * 3
+        return FiringRates(r.mean_hz, r.std_hz, r.trial_hz, bins)
+
+
+def test_reply_has_activity():
+    out = _svc(BinSim()).talk("sugar")
+    act = out["activity"]
+    assert act["n_active"] == 2 and act["trials"] == SimSettings().trials
+    assert act["sim_ms"] == SimSettings().sim_ms
+
+
+def test_cached_repeat_keeps_activity():
+    svc = _svc(BinSim())
+    a = svc.talk("sugar")
+    b = svc.talk("sugar")
+    assert b["sim_info"]["cached"] is True and b["activity"] == a["activity"]
+
+
+def test_cache_drops_bins_keeps_compact_activity():
+    svc = _svc(BinSim())
+    svc.talk("sugar")
+    rates, act = next(iter(svc._cache.values()))
+    assert rates.bin_counts is None and act["n_active"] == 2
+    assert svc.baseline.bin_counts is None
+
+
+def test_no_channels_activity_null():
+    out = _svc(BinSim(), lambda t, c: StimulusPlan([], "nothing")).talk("x")
+    assert out["activity"] is None
+
+
+def test_sim_without_bins_activity_null():
+    assert _svc(Sim()).talk("sugar")["activity"] is None
+
+
+def test_bitter_comparison_map_is_main_plan():
+    sim = BinSim()
+    svc = _svc(sim, lambda t, c: StimulusPlan([("sugar", "high"), ("bitter", "med")], None))
+    out = svc.talk("x")
+    from flybrain.brain_map import activity
+    import base64
+    inputs = np.frombuffer(base64.b64decode(out["activity"]["inputs"]), "<u4")
+    assert set(inputs) == {2, 4}  # sugar row 2 and bitter row 4: the main plan, not the comparison

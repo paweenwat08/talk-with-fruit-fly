@@ -130,7 +130,7 @@ class TranslatorTest(BaseModel):
 def _internal_error() -> dict:
     return {"translation": {"channels": [], "unmapped": None, "source": None}, "reading": None,
             "sim_info": None, "citations": [], "notes": [], "error": "internal error", "memories": [],
-            "answer": None}
+            "answer": None, "activity": None}
 
 
 def _vault_path() -> Path:
