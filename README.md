@@ -64,6 +64,7 @@ The Lab is at http://localhost:8000/lab.html. Teach the fly a word, then see how
 - "This fly's memory" runs and "Reset fly" write to `<repo>/fruitflyVault`, your Obsidian vault, by default. "Fresh fly" never writes.
 - `FLYBRAIN_VAULT` overrides the location (use an absolute path).
 - Reset moves everything to `Archive/`; nothing is deleted.
+- **Starter fly:** an empty vault is filled on startup with `starter/` (committed): it already knows honey/smoke and น้ำผึ้ง/ควัน and answers หิว→กิน, ง่วง→นอน, กลัว→บิน, hungry→eat, sleepy→sleep, scared→fly. Existing memory is never overwritten. "Start from the starter fly" in the Lab archives the current memory and loads it again. Rebuild it with `.venv/Scripts/python scripts/build_starter_fly.py --force`.
 - Deleting a word note forgets that word, and `memory_scale` in a note can be edited.
 - The Lab uses a connectome-wired rate model of the memory centre (spec §16); chat uses the whole-brain spiking model.
 

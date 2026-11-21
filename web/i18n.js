@@ -320,6 +320,14 @@ const TH = {
   "{n} of {total} neurons fired above rest": "เซลล์ประสาท {n} จาก {total} ตัวยิงมากกว่าตอนพัก",
   "No neuron fired more than at rest for this message.": "ไม่มีเซลล์ประสาทตัวไหนยิงมากกว่าตอนพักสำหรับข้อความนี้",
 
+  // ---------- starter fly ----------
+  "Start from the starter fly": "เริ่มจากแมลงวันตั้งต้น",
+  "Start from the starter fly? This fly's memory moves to the vault's Archive folder first, then the starter fly's words and answers are loaded.":
+    "เริ่มจากแมลงวันตั้งต้นไหม? ความจำของแมลงวันตัวนี้จะย้ายไปโฟลเดอร์ Archive ในคลังก่อน แล้วค่อยใส่คำและคำตอบของแมลงวันตั้งต้น",
+  "Loading the starter fly…": "กำลังใส่แมลงวันตั้งต้น…",
+  "The starter fly is loaded. Old memory archived.": "ใส่แมลงวันตั้งต้นแล้ว ความจำเดิมย้ายไปเก็บแล้ว",
+  "The starter fly isn't in this copy of the project": "โปรเจกต์ชุดนี้ไม่มีแมลงวันตั้งต้น",
+
   // ---------- settings drawer ----------
   "Close settings": "ปิดการตั้งค่า",
   "Currently using:": "ตอนนี้ใช้:",

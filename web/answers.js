@@ -175,5 +175,10 @@
       }
     } catch (e) { /* keep the old line */ }
   };
+  // after loading the starter fly: show its trained questions instead of what was typed
+  window.reloadAnswers = function () {
+    rows.replaceChildren();
+    load();
+  };
   load();
 })();

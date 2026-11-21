@@ -39,6 +39,7 @@ const trialsList = $("trials");
 const resultBox = $("result");
 const tmaze = $("tmaze");
 const resetBtn = $("reset");
+const starterBtn = $("starter");
 const resetStatus = $("reset-status");
 
 let busy = false; // one lab request (run or reset) in flight at a time
@@ -466,6 +467,7 @@ function setBusy(on) {
   busy = on;
   runBtn.disabled = on;
   resetBtn.disabled = on;
+  starterBtn.disabled = on;
 }
 
 async function runExperiment() {
@@ -583,6 +585,7 @@ async function loadMemory() {
   }
   warnings.replaceChildren();
   for (const w of data.warnings || []) warnings.append(withAlert(el("li", "warning"), w));
+  starterBtn.hidden = !data.starter_available;
 }
 
 async function resetFly() {
@@ -628,6 +631,32 @@ for (const input of [csPlus, csMinus]) {
 }
 runBtn.addEventListener("click", runExperiment);
 resetBtn.addEventListener("click", resetFly);
+starterBtn.addEventListener("click", startFromStarter);
+
+// archive this fly's memory, then load the starter fly (starter/, built by scripts/build_starter_fly.py)
+async function startFromStarter() {
+  if (busy) return;
+  if (!window.confirm(t("Start from the starter fly? This fly's memory moves to the vault's Archive folder first, then the starter fly's words and answers are loaded."))) return;
+  setBusy(true);
+  try {
+    resetStatus.textContent = t("Loading the starter fly…");
+    resetStatus.title = "";
+    const r = await fetch("/api/lab/starter", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    if (!r.ok) {
+      resetStatus.textContent = t(await errorText(r));
+      return;
+    }
+    const out = await r.json();
+    resetStatus.textContent = t("The starter fly is loaded. Old memory archived.");
+    resetStatus.title = String(out.archive || "");
+    await loadMemory();
+    if (typeof window.reloadAnswers === "function") window.reloadAnswers();
+  } catch (e) {
+    resetStatus.textContent = t("Could not reach the server.");
+  } finally {
+    setBusy(false);
+  }
+}
 
 renderPresets();
 updatePresetOptions();

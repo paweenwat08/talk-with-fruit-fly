@@ -211,6 +211,7 @@ a { color: var(--accent); }
 .answer-ok { color: var(--up); }
 .answer-bad { color: var(--suppressed); }
 .memory-answers { margin: 8px 0; }
+.memory-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 600px) {
   .answer-head { display: none; }
   .answer-row { grid-template-columns: 1fr 1fr 44px; }
