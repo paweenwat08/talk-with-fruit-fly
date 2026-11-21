@@ -223,8 +223,18 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
         def lab_unavailable(rest: str):
             raise HTTPException(503, f"Lab unavailable: {lab_error}")
 
-    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+    app.mount("/", _RecheckedStatic(directory=WEB_DIR, html=True), name="web")
     return app
+
+
+class _RecheckedStatic(StaticFiles):
+    """Page files the browser must re-check on every load (cheap: unchanged files answer 304),
+    so an update never mixes new HTML with an old cached script."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def _lab_routes(app: FastAPI, lab) -> None:
