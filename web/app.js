@@ -113,6 +113,9 @@ function applyBehaviors(svg, behaviors) {
     }
     if (b.state !== "none") lit.push(b.label + " " + (b.state === "up" ? "active" : "suppressed"));
   }
+  // whole-body moves: escape hops, bitter-held-back feeding flinches (style.css)
+  svg.classList.toggle("fly-escape", behaviors.some((b) => b.region === "wings" && b.state === "up"));
+  svg.classList.toggle("fly-flinch", behaviors.some((b) => b.region === "proboscis" && b.state === "suppressed"));
   svg.setAttribute("aria-label",
     "Fly illustration: " + (lit.length ? lit.join(", ") : "no body part lit"));
 }
@@ -170,7 +173,7 @@ function plainSummary(behaviors, heard) {
 
 // translation.source names the translator ("qwen3:8b (local, Ollama)"); chips have none.
 function translationLabel(translation) {
-  return translation.source ? "translated by " + translation.source : "Stimulus";
+  return translation.source ? "translated by " + translation.source : "You sent a sense directly";
 }
 
 // who translated, then one bar per feeling (feelings.js); sense chips only when there are no feelings
@@ -296,9 +299,8 @@ function behaviorLine(b) {
   const name = el("span", "behavior-name");
   name.append(el("strong", null, b.label),
     el("span", "tag tag-" + b.state, b.state === "up" ? "active" : "suppressed"));
-  const parts = (b.readout || []).map((r) =>
-    r.name + " " + fmtHz(r.rate_hz) + " ± " + fmtHz(r.std_hz) + " Hz · baseline " + fmtHz(r.baseline_hz));
-  p.append(name, el("span", "behavior-data", parts.join(", ")));
+  // the firing numbers live under Details, so this row stays readable
+  p.append(name);
   return p;
 }
 
@@ -596,6 +598,24 @@ async function loadChannels() {
     btn.addEventListener("click", () => stimulate(ch));
     chipsBox.append(btn);
   }
+  addWelcome();
+}
+
+// the first card in the chat: an idle fly, starter messages and a way into the Lab
+function addWelcome() {
+  const card = newCard();
+  card.className = "card card-welcome";
+  const fly = makeFly();
+  fly.setAttribute("aria-label", "Fly illustration: waiting for you");
+  card.append(specimen(fly, "Waiting for you"));
+  const body = el("div", "welcome-body");
+  body.append(el("h2", null, "Say hi to the fly"),
+    el("p", "hint", "Tap a message to start, or type your own below."),
+    examplePrompts());
+  const lab = el("a", "welcome-lab", "Teach it a word in the Lab →");
+  lab.href = "lab.html";
+  body.append(lab);
+  card.append(body);
 }
 
 loadChannels();

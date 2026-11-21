@@ -113,11 +113,8 @@ a { color: var(--accent); }
   display: inline-flex; align-items: center; gap: 10px; justify-self: start; min-height: 44px;
   color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap;
 }
-.brand-mark {
-  width: 30px; height: 30px; border-radius: 9px; background: var(--mark);
-  display: grid; place-items: center; flex: none;
-}
-.brand-mark svg { width: 20px; height: 20px; }
+.brand-mark { width: 32px; height: 32px; display: grid; place-items: center; flex: none; }
+.brand-mark svg { width: 32px; height: 32px; }
 .tabs {
   display: flex; gap: 2px; padding: 4px;
   border: 1px solid var(--border); border-radius: var(--pill); background: var(--surface);
@@ -156,6 +153,31 @@ a { color: var(--accent); }
   margin: 18px 0 12px;
 }
 .lede { margin: 0 auto; max-width: 540px; color: var(--muted); font-size: 1.0625rem; }
+
+/* how it works: three numbered steps */
+.how {
+  list-style: none; margin: 24px auto 0; padding: 0; max-width: 760px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: left;
+}
+.how li {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--muted); font-size: 0.875rem; line-height: 1.4;
+}
+.how b { color: var(--ink); font-weight: 600; }
+.how-n {
+  flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--pill);
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.8125rem;
+}
+@media (max-width: 600px) { .how { grid-template-columns: 1fr; } }
+
+/* welcome card: first thing in the chat */
+.card-welcome .welcome-body { padding: 16px 18px 18px; }
+.card-welcome h2 { margin: 0 0 4px; font-size: 1.25rem; letter-spacing: -0.01em; }
+.card-welcome .hint { margin: 0 0 12px; }
+.card-welcome .examples { margin: 0 0 14px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.welcome-lab { font-size: 0.875rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+.welcome-lab:hover { text-decoration: underline; }
 
 /* ---------- thread ---------- */
 
@@ -288,13 +310,50 @@ a { color: var(--accent); }
   transform-origin: 70% 0%;
   transition: transform 250ms var(--ease);
 }
-.fly .region-up .proboscis-body { transform: rotate(14deg) scale(1.4); }
+/* the static transform is the pose reduced-motion users see; the animation plays over it */
+.fly .region-up .proboscis-body { transform: rotate(14deg) scale(1.4); animation: dab 1.4s ease-in-out infinite; }
 .fly .region-suppressed .proboscis-body { transform: scale(.6); }
 
 .fly [data-part="wings"] { transform-origin: 0% 100%; }
-.fly [data-part="wings"].region-up { transform: rotate(-18deg); }
+.fly [data-part="wings"].region-up { transform: rotate(-18deg); animation: buzz .09s linear infinite alternate; }
 
 .fly [data-part="antennae"] { transform-origin: 100% 100%; }
+.fly [data-part="antennae"].region-none { animation: twitch 4s ease-in-out infinite; }
+
+/* every fly breathes a little; escape hops, a bitter taste makes it flinch back */
+.fly { animation: bob 3.2s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.fly.fly-escape { animation: hop 1.8s var(--ease) infinite; }
+.fly.fly-flinch { animation: flinch .7s var(--ease) 1 forwards; }
+
+@keyframes dab {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  35%, 65% { transform: rotate(14deg) scale(1.4); }
+}
+@keyframes buzz {
+  from { transform: rotate(-12deg); }
+  to   { transform: rotate(-24deg); }
+}
+@keyframes twitch {
+  0%, 84%, 100% { transform: rotate(0deg); }
+  88% { transform: rotate(-7deg); }
+  92% { transform: rotate(4deg); }
+}
+@keyframes bob {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-2px); }
+}
+@keyframes hop {
+  0%, 100% { transform: translateY(0); }
+  18% { transform: translateY(3px) scaleY(.96); }
+  40% { transform: translateY(-16px) rotate(-3deg); }
+  62% { transform: translateY(0) scaleY(1.02); }
+  70% { transform: translateY(0); }
+}
+@keyframes flinch {
+  0%   { transform: translateX(0); }
+  30%  { transform: translateX(14px) rotate(5deg); }
+  100% { transform: translateX(6px) rotate(1deg); }
+}
 .fly [data-part="antennae"].region-up { animation: rub 0.6s ease-in-out infinite alternate; }
 .fly [data-part="front-legs"] { transform-origin: 100% 0%; }
 .fly [data-part="front-legs"].region-up { animation: legs-rub 0.6s ease-in-out infinite alternate; }
@@ -371,7 +430,6 @@ a { color: var(--accent); }
 }
 .card > .behavior { margin-top: 0; margin-bottom: 0; }
 .behavior-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
-.behavior-data { font: 500 0.8125rem var(--font-mono); color: var(--muted); }
 
 .tag {
   display: inline-block;
