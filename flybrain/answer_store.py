@@ -47,7 +47,7 @@ def save(root: Path, items, factors: np.ndarray, result: dict, syn_key: np.ndarr
     factors = np.asarray(factors, dtype=np.float64)
     changed = np.flatnonzero(factors != 1.0)
     key = np.asarray(syn_key, dtype=np.int64)
-    np.savez(buf, pre_root=key[changed, 0], post_root=key[changed, 1], factor=factors[changed],
+    np.savez_compressed(buf, pre_root=key[changed, 0], post_root=key[changed, 1], factor=factors[changed],
              meta=np.array(meta))
     _atomic(folder / NPZ, lambda f: f.write(buf.getvalue()))
     note = folder / NOTE
