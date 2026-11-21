@@ -438,6 +438,15 @@ function answerBlock(a) {
 // response: the JSON from /api/talk or /api/stimulate.
 function renderCard(response, card) {
   card = renderBody(response, card);
+  const activity = response && !response.error && response.activity;
+  if (activity && !window.brainMapUnavailable && typeof window.openBrainMap === "function") {
+    const btn = el("button", "ghost map-btn", t("See the brain 🧠"));
+    btn.type = "button";
+    btn.addEventListener("click", () => window.openBrainMap(activity, btn));
+    const summary = card.querySelector(":scope > .plain-summary");
+    if (summary) summary.after(btn);
+    else card.append(btn);
+  }
   const answer = response && !response.error && response.answer;
   if (answer && answer.winner) {
     const panel = card.querySelector(":scope > .specimen");

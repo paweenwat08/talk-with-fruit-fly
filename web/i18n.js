@@ -300,6 +300,26 @@ const TH = {
   "The app found '{cue}' in your message; the brain chose from the answers you trained.":
     "แอปเจอคำว่า '{cue}' ในข้อความของคุณ ส่วนสมองเป็นคนเลือกจากคำตอบที่คุณฝึกไว้",
 
+  // ---------- brain map ----------
+  "See the brain 🧠": "ดูสมอง 🧠",
+  "The fly's brain, replayed": "สมองแมลงวัน เล่นซ้ำจากการจำลอง",
+  "Close brain map": "ปิดแผนที่สมอง",
+  "Play": "เล่น", "Pause": "หยุด", "Replay": "เล่นซ้ำ",
+  "Time in the simulation": "เวลาในการจำลอง",
+  "Firing above rest": "ยิงสัญญาณมากกว่าตอนพัก",
+  "Where the message enters": "จุดที่ข้อความเข้ามา",
+  "Sensory": "ประสาทรับสัมผัส", "Optic lobes": "กลีบตา", "Central brain": "สมองส่วนกลาง",
+  "Visual projection": "ส่งสัญญาณภาพ", "Ascending": "ขาขึ้น (จากลำตัว)", "Descending": "ขาลง (สั่งลำตัว)",
+  "Motor": "สั่งการกล้ามเนื้อ",
+  "Neurons firing more than at rest, at their real positions (front view). Positions: FlyWire (Schlegel et al. 2024).":
+    "เซลล์ประสาทที่ยิงสัญญาณมากกว่าตอนพัก ณ ตำแหน่งจริง (มองจากด้านหน้า) ตำแหน่ง: FlyWire (Schlegel et al. 2024)",
+  "Loading the brain…": "กำลังโหลดสมอง…",
+  "The brain map isn't available: run scripts/build_brain_map.py after downloading the FlyWire annotations.":
+    "ยังใช้แผนที่สมองไม่ได้: ดาวน์โหลดข้อมูล FlyWire annotations แล้วรัน scripts/build_brain_map.py",
+  "Brain map: {n} neurons fired above rest": "แผนที่สมอง: เซลล์ประสาท {n} ตัวยิงมากกว่าตอนพัก",
+  "{n} of {total} neurons fired above rest": "เซลล์ประสาท {n} จาก {total} ตัวยิงมากกว่าตอนพัก",
+  "No neuron fired more than at rest for this message.": "ไม่มีเซลล์ประสาทตัวไหนยิงมากกว่าตอนพักสำหรับข้อความนี้",
+
   // ---------- settings drawer ----------
   "Close settings": "ปิดการตั้งค่า",
   "Currently using:": "ตอนนี้ใช้:",
