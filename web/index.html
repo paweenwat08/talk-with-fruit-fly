@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M6 3h20a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H14l-6 5v-5H6a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z' fill='%23C4B5FD'/><ellipse cx='12.2' cy='15' rx='3' ry='6' transform='rotate(-28 12.2 15)' fill='%23FFFFFF' fill-opacity='.9' stroke='%230D0E10' stroke-width='.8'/><ellipse cx='19.8' cy='15' rx='3' ry='6' transform='rotate(28 19.8 15)' fill='%23FFFFFF' fill-opacity='.9' stroke='%230D0E10' stroke-width='.8'/><ellipse cx='16' cy='16' rx='2.5' ry='5' fill='%230D0E10'/><circle cx='16' cy='10' r='2.4' fill='%230D0E10'/><circle cx='14.6' cy='9.4' r='1.3' fill='%23E0453A'/><circle cx='17.4' cy='9.4' r='1.3' fill='%23E0453A'/></svg>">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -34,44 +35,46 @@
   </svg>
 
 <nav class="nav" aria-label="Main">
-    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="9" cy="12" rx="4.2" ry="5" fill="#0D0E10"/><ellipse cx="16" cy="12" rx="4.2" ry="5" fill="#0D0E10"/></svg></span><span class="brand-name">Talk with a fruit fly</span></a>
+    <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 3h20a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H14l-6 5v-5H6a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z" fill="#C4B5FD"/><ellipse cx="12.2" cy="15" rx="3" ry="6" transform="rotate(-28 12.2 15)" fill="#FFFFFF" fill-opacity=".9" stroke="#0D0E10" stroke-width=".8"/><ellipse cx="19.8" cy="15" rx="3" ry="6" transform="rotate(28 19.8 15)" fill="#FFFFFF" fill-opacity=".9" stroke="#0D0E10" stroke-width=".8"/><ellipse cx="16" cy="16" rx="2.5" ry="5" fill="#0D0E10"/><circle cx="16" cy="10" r="2.4" fill="#0D0E10"/><circle cx="14.6" cy="9.4" r="1.3" fill="#E0453A"/><circle cx="17.4" cy="9.4" r="1.3" fill="#E0453A"/></svg></span><span class="brand-name" data-i18n>Talk with a fruit fly</span></a>
     <div class="tabs">
-      <a href="index.html" aria-current="page">Chat</a>
-      <a href="lab.html">Lab</a>
+      <a data-i18n href="index.html" aria-current="page">Chat</a>
+      <a data-i18n href="lab.html">Lab</a>
     </div>
     <div class="nav-actions">
-      <button type="button" id="settings-open" class="icon-btn" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button type="button" id="settings-open" class="icon-btn" aria-label="Settings" data-i18n-attr="aria-label" aria-haspopup="dialog" aria-controls="settings" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
   </nav>
 
   <header class="hero">
-    <span class="badge"><b>MODEL</b> 138,584 neurons · FlyWire connectome</span>
-    <h1>Talk with a fruit fly</h1>
-    <p class="lede">Your words are translated into taste, touch or visual input for a
-      simulated fly brain (138,584 neurons). The fly does not speak; you see which
-      behaviors its brain drives.</p>
+    <h1 data-i18n>Talk with a fruit fly</h1>
+    <p class="lede" data-i18n>Say something, then watch a simulated fly brain decide what to do.</p>
+    <ol class="how" aria-label="How it works" data-i18n-attr="aria-label">
+      <li><span class="how-n" aria-hidden="true">1</span><span data-i18n-html="how-1"><b>You say something</b> to the fly.</span></li>
+      <li><span class="how-n" aria-hidden="true">2</span><span data-i18n-html="how-2"><b>It becomes a sense</b>: a taste, a touch, a sound or a shadow.</span></li>
+      <li><span class="how-n" aria-hidden="true">3</span><span data-i18n-html="how-3"><b>Its brain reacts</b>: 138,584 real fly neurons pick what it does.</span></li>
+    </ol>
   </header>
 
   <main id="thread" class="thread" role="log" aria-live="polite" aria-label="Conversation"></main>
 
   <section class="composer" aria-label="Send a stimulus">
     <div class="chips-row">
-      <span class="chips-label" id="chips-label">Stimulate directly:</span>
+      <span class="chips-label" id="chips-label" data-i18n>Or give it a sense directly:</span>
       <div id="channel-chips" class="channel-chips" role="group" aria-labelledby="chips-label"></div>
     </div>
     <form id="talk-form" class="talk-form" novalidate>
-      <label for="message" class="sr-only">Message to the fly</label>
+      <label for="message" class="sr-only" data-i18n>Message to the fly</label>
       <textarea id="message" name="message" rows="2"
-        placeholder="Say something to the fly, e.g. here's some sugar water"
+        data-i18n-attr="placeholder" placeholder="Say something to the fly, e.g. here's some sugar water"
         aria-describedby="form-hint"></textarea>
-      <button type="submit" id="send" class="send">Send</button>
+      <button type="submit" id="send" class="send" data-i18n>Send</button>
       <p id="form-hint" class="form-hint"><span id="form-error" class="form-error" role="alert"></span><span id="counter" class="counter">0 / 500</span></p>
     </form>
   </section>
 
   <footer class="foot">
-    <p>Model of anatomical connectivity, not a recording of a living fly.</p>
-    <p>Connectome data: <a href="https://flywire.ai" rel="noopener">FlyWire</a>
+    <p data-i18n>Model of anatomical connectivity, not a recording of a living fly.</p>
+    <p data-i18n-html="foot-data">Connectome data: <a href="https://flywire.ai" rel="noopener">FlyWire</a>
       (Dorkenwald et al. 2024; Schlegel et al. 2024), licensed
       <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noopener license">CC BY-NC 4.0</a>.
       Brain model after Shiu et al. 2024.</p>
@@ -144,6 +147,7 @@
     </svg>
   </template>
 
+  <script src="i18n.js"></script>
   <script src="icons.js"></script>
   <script src="feelings.js"></script>
   <script src="app.js"></script>

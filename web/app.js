@@ -81,7 +81,7 @@ function specimen(fly, live) {
   const panel = el("div", "specimen");
   const bar = el("div", "spec-bar");
   bar.setAttribute("aria-hidden", "true");
-  bar.append(el("span", null, "Specimen · D. melanogaster"), el("span", "spec-live", live));
+  bar.append(el("span", null, t("Specimen · D. melanogaster")), el("span", "spec-live", t(live)));
   const scale = el("span", "spec-scale");
   scale.setAttribute("aria-hidden", "true");
   scale.append(el("i"), document.createTextNode("0.5 mm"));
@@ -113,6 +113,9 @@ function applyBehaviors(svg, behaviors) {
     }
     if (b.state !== "none") lit.push(b.label + " " + (b.state === "up" ? "active" : "suppressed"));
   }
+  // whole-body moves: escape hops, bitter-held-back feeding flinches (style.css)
+  svg.classList.toggle("fly-escape", behaviors.some((b) => b.region === "wings" && b.state === "up"));
+  svg.classList.toggle("fly-flinch", behaviors.some((b) => b.region === "proboscis" && b.state === "suppressed"));
   svg.setAttribute("aria-label",
     "Fly illustration: " + (lit.length ? lit.join(", ") : "no body part lit"));
 }
@@ -144,7 +147,7 @@ function showThinking(card, text) {
   fly.setAttribute("aria-label", "Fly illustration: waiting for the simulation");
   card.append(specimen(fly, "Simulating…"));
   const status = el("p", "status");
-  status.append(el("span", "dots", ""), document.createTextNode(text));
+  status.append(el("span", "dots", ""), document.createTextNode(t(text)));
   card.append(status);
 }
 
@@ -161,16 +164,16 @@ const BEHAVIOR_WORDS = {
 function plainSummary(behaviors, heard) {
   const box = el("div", "plain-summary");
   const active = (behaviors || []).filter((b) => b.state !== "none");
-  const lines = active.map((b) => (BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
-    b.label + (b.state === "up" ? " switched on." : " was held back."));
+  const lines = active.map((b) => t((BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
+    (b.state === "up" ? "{b} switched on." : "{b} was held back."), { b: t(b.label) }));
   const none = heard ? "The fly heard you, but didn't move." : "No visible reaction.";
-  box.append(el("p", null, lines.length ? lines.join(" ") : none));
+  box.append(el("p", null, lines.length ? lines.join(" ") : t(none)));
   return box;
 }
 
 // translation.source names the translator ("qwen3:8b (local, Ollama)"); chips have none.
 function translationLabel(translation) {
-  return translation.source ? "translated by " + translation.source : "Stimulus";
+  return translation.source ? t("translated by {src}", { src: translation.source }) : t("You sent a sense directly");
 }
 
 // who translated, then one bar per feeling (feelings.js); sense chips only when there are no feelings
@@ -190,7 +193,7 @@ function translationChips(translation) {
     const li = el("li", "chip chip-static");
     const mark = senseMark(c.id, ch);
     if (mark) li.append(mark, document.createTextNode(" "));
-    li.append(document.createTextNode(c.id + " · " + c.intensity));
+    li.append(document.createTextNode(t(c.id) + " · " + t(c.intensity)));
     list.append(li);
   }
   wrap.append(list);
@@ -209,26 +212,26 @@ function setTeachButtons(disabled) {
 
 function teachRow(feeling, words) {
   const row = el("div", "teach");
-  const kind = feeling.id === "good" ? "Good" : "Bad";
+  const kind = t(feeling.id === "good" ? "Good" : "Bad");
   const n = feeling.teach.pairings;
-  row.append(el("span", "teach-label", "Teach the fly:"));
+  row.append(el("span", "teach-label", t("Teach the fly:")));
   const status = el("p", "teach-status");
   status.setAttribute("aria-live", "polite");
   const choose = (word) => () => teachWord(word, feeling, row, status);
   if (feeling.teach.word) {
     const main = el("button", "teach-btn teach-main",
-      feeling.teach.word + " = " + kind + " · " + n + (n === 1 ? " pairing" : " pairings"));
+      t(n === 1 ? "{w} = {k} · {n} pairing" : "{w} = {k} · {n} pairings", { w: feeling.teach.word, k: kind, n }));
     main.type = "button";
     main.addEventListener("click", choose(feeling.teach.word));
     row.append(main);
   }
   const others = words.filter((w) => w !== feeling.teach.word);
   if (others.length) {
-    row.append(el("span", "teach-or", feeling.teach.word ? "or pick another word:" : "pick a word:"));
+    row.append(el("span", "teach-or", t(feeling.teach.word ? "or pick another word:" : "pick a word:")));
     for (const w of others) {
       const b = el("button", "teach-btn teach-word", w);
       b.type = "button";
-      b.setAttribute("aria-label", "Teach " + w + " = " + kind);
+      b.setAttribute("aria-label", t("Teach {w} = {k}", { w, k: kind }));
       b.addEventListener("click", choose(w));
       row.append(b);
     }
@@ -240,15 +243,15 @@ function teachRow(feeling, words) {
 
 function learnedLine(word, result) {
   const pi = Number(result && result.pi_vs_air) || 0;
-  const verb = pi > 0.1 ? "approaches" : pi < -0.1 ? "avoids" : "ignores";
-  return "The fly learned: " + verb + " '" + word + "' (PI " + fmtSigned(pi) + ") · saved to its memory · ";
+  const verb = t(pi > 0.1 ? "approaches" : pi < -0.1 ? "avoids" : "ignores");
+  return t("The fly learned: {v} '{w}' (PI {pi}) · saved to its memory · ", { v: verb, w: word, pi: fmtSigned(pi) });
 }
 
 // the server's reason: a string from the Lab, or pydantic's list ("String should have at most 30 characters")
 function refusal(detail) {
   if (typeof detail === "string") return detail;
   const first = Array.isArray(detail) && detail[0] && detail[0].msg;
-  return first ? String(first).replace(/^Value error, /, "") : "The Lab refused that word.";
+  return first ? String(first).replace(/^Value error, /, "") : t("The Lab refused that word.");
 }
 
 async function teachWord(word, feeling, row, status) {
@@ -256,27 +259,27 @@ async function teachWord(word, feeling, row, status) {
   teaching = true;
   setTeachButtons(true);
   status.className = "teach-status";
-  status.textContent = "Teaching… (saves to the fly's memory)";
+  status.textContent = t("Teaching… (saves to the fly's memory)");
   try {
     const r = await fetch("/api/lab/teach", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ word, feeling: feeling.id, percent: feeling.percent }),
     });
-    if (r.status === 503) throw new Error("The Lab isn't available right now.");
+    if (r.status === 503) throw new Error(t("The Lab isn't available right now."));
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(refusal(data.detail));
     for (;;) {
       await new Promise((res) => setTimeout(res, 700));
       const jr = await fetch("/api/lab/jobs/" + encodeURIComponent(data.job_id));
-      if (!jr.ok) throw new Error("Lost track of the teaching job.");
+      if (!jr.ok) throw new Error(t("Lost track of the teaching job."));
       const job = await jr.json();
-      if (job.state === "queued") { status.textContent = "Waiting for the Lab…"; continue; }
-      if (job.state === "running") { status.textContent = "Teaching… (saves to the fly's memory)"; continue; }
-      if (job.state === "failed") throw new Error(job.error || "Teaching failed.");
-      if (!job.vault_note) throw new Error("Teaching didn't finish; nothing was saved.");
+      if (job.state === "queued") { status.textContent = t("Waiting for the Lab…"); continue; }
+      if (job.state === "running") { status.textContent = t("Teaching… (saves to the fly's memory)"); continue; }
+      if (job.state === "failed") throw new Error(job.error || t("Teaching failed."));
+      if (!job.vault_note) throw new Error(t("Teaching didn't finish; nothing was saved."));
       status.replaceChildren(document.createTextNode(learnedLine(word, job.result)));
-      const link = el("a", null, "See it in the Lab");
+      const link = el("a", null, t("See it in the Lab"));
       link.href = "lab.html";
       status.append(link);
       status.classList.add("teach-done");
@@ -294,26 +297,25 @@ async function teachWord(word, feeling, row, status) {
 function behaviorLine(b) {
   const p = el("p", "behavior behavior-" + b.state);
   const name = el("span", "behavior-name");
-  name.append(el("strong", null, b.label),
-    el("span", "tag tag-" + b.state, b.state === "up" ? "active" : "suppressed"));
-  const parts = (b.readout || []).map((r) =>
-    r.name + " " + fmtHz(r.rate_hz) + " ± " + fmtHz(r.std_hz) + " Hz · baseline " + fmtHz(r.baseline_hz));
-  p.append(name, el("span", "behavior-data", parts.join(", ")));
+  name.append(el("strong", null, t(b.label)),
+    el("span", "tag tag-" + b.state, t(b.state === "up" ? "active" : "suppressed")));
+  // the firing numbers live under Details, so this row stays readable
+  p.append(name);
   return p;
 }
 
 function detailsBlock(res) {
   const details = el("details", "details");
-  details.append(el("summary", null, "Details"));
+  details.append(el("summary", null, t("Details")));
 
   const reading = res.reading;
   if (reading) {
     // every readout, including behaviors that stayed below threshold
-    const h = el("h3", null, "Behavior readouts");
+    const h = el("h3", null, t("Behavior readouts"));
     const ul = el("ul", "plain");
     for (const b of reading.behaviors) {
       const li = el("li");
-      li.append(el("span", null, b.label + " — " + b.state + (b.state === "up" ? " (glow " + Number(b.glow).toFixed(2) + ")" : "")));
+      li.append(el("span", null, t(b.label) + " — " + t(b.state === "up" ? "active" : b.state) + (b.state === "up" ? " (glow " + Number(b.glow).toFixed(2) + ")" : "")));
       for (const r of b.readout || []) {
         li.append(el("div", "mono small",
           r.name + ": " + fmtHz(r.rate_hz) + " ± " + fmtHz(r.std_hz) + " Hz, baseline " + fmtHz(r.baseline_hz) + " Hz"));
@@ -323,13 +325,13 @@ function detailsBlock(res) {
     details.append(h, ul);
 
     if (reading.top_neurons && reading.top_neurons.length) {
-      details.append(el("h3", null, "Top " + reading.top_neurons.length + " neurons by change"));
+      details.append(el("h3", null, t("Top {n} neurons by change", { n: reading.top_neurons.length })));
       const scroller = el("div", "table-scroll");
       const table = el("table", "neurons");
       const thead = el("thead");
       const tr = el("tr");
-      for (const t of ["Cell type", "Root ID", "Rate (Hz)", "Δ vs baseline"]) {
-        const th = el("th", null, t);
+      for (const col of ["Cell type", "Root ID", "Rate (Hz)", "Δ vs baseline"]) {
+        const th = el("th", null, t(col));
         th.scope = "col";
         tr.append(th);
       }
@@ -353,23 +355,23 @@ function detailsBlock(res) {
 
   if (res.sim_info) {
     const s = res.sim_info;
-    details.append(el("h3", null, "Simulation"));
+    details.append(el("h3", null, t("Simulation")));
     details.append(el("p", "mono small",
       s.trials + " trials · " + fmtHz(s.sim_ms) + " ms simulated · " +
       Number(s.wall_s).toFixed(2) + " s wall · " + (s.cached ? "cached" : "fresh run")));
   }
 
   if (res.citations && res.citations.length) {
-    details.append(el("h3", null, "Citations"));
+    details.append(el("h3", null, t("Citations")));
     const ul = el("ul", "plain small");
     for (const c of res.citations) ul.append(el("li", null, c));
     details.append(ul);
   }
 
   if (res.notes && res.notes.length) {
-    details.append(el("h3", null, "Notes"));
+    details.append(el("h3", null, t("Notes")));
     const ul = el("ul", "plain small");
-    for (const n of res.notes) ul.append(el("li", null, n));
+    for (const n of res.notes) ul.append(el("li", null, t(n)));
     details.append(ul);
   }
   return details;
@@ -383,8 +385,8 @@ function examplePrompts() {
     btn.type = "button";
     const mark = senseMark(ch.id, ch);
     if (mark) btn.append(mark);
-    btn.append(document.createTextNode(" " + ch.example));
-    btn.addEventListener("click", () => sendMessage(ch.example));
+    btn.append(document.createTextNode(" " + t(ch.example)));
+    btn.addEventListener("click", () => sendMessage(t(ch.example)));
     li.append(btn);
     ul.append(li);
   }
@@ -434,37 +436,37 @@ function renderBody(response, card) {
     card.className = "card card-error";
     const reason = String(res.error);
     card.append(el("p", "status status-error",
-      "Something went wrong: " + reason + (/[.!?…]$/.test(reason) ? "" : ".")));
-    card.append(el("p", "hint", "The channel chips below the thread still work: they stimulate the brain directly, without the AI translator."));
+      t("Something went wrong: {r}", { r: t(reason) + (/[.!?…]$/.test(reason) || LANG === "th" ? "" : ".") })));
+    card.append(el("p", "hint", t("The channel chips below the thread still work: they stimulate the brain directly, without the AI translator.")));
     fly.setAttribute("aria-label", "Fly illustration: no result");
-    panel.querySelector(".spec-live").textContent = "No result";
+    panel.querySelector(".spec-live").textContent = t("No result");
     return card;
   }
 
   if (res.reading == null && (translation.feelings || []).length) {
     card.className = "card card-feelings-only";
-    card.append(el("p", "status", "Your words had feelings, but none a fly can feel yet, so nothing was sent to its brain."));
+    card.append(el("p", "status", t("Your words had feelings, but none a fly can feel yet, so nothing was sent to its brain.")));
     card.append(translationChips(translation));
     fly.setAttribute("aria-label", "Fly illustration: nothing sent");
-    panel.querySelector(".spec-live").textContent = "Nothing sent";
+    panel.querySelector(".spec-live").textContent = t("Nothing sent");
     return card;
   }
 
   if (res.reading == null && translation.unmapped) {
     card.className = "card card-unsensed";
-    card.append(el("p", "status", "The fly can't sense that."));
-    card.append(el("p", "reason", translation.unmapped));
+    card.append(el("p", "status", t("The fly can't sense that.")));
+    card.append(el("p", "reason", t(translation.unmapped)));
     if (translation.source) card.append(el("p", "hint", translationLabel(translation)));
-    card.append(el("p", "hint", "The model only has the inputs below. Try one of these:"));
+    card.append(el("p", "hint", t("The model only has the inputs below. Try one of these:")));
     card.append(examplePrompts());
     fly.setAttribute("aria-label", "Fly illustration: nothing sensed");
-    panel.querySelector(".spec-live").textContent = "Nothing sensed";
+    panel.querySelector(".spec-live").textContent = t("Nothing sensed");
     return card;
   }
 
   if (!res.reading) {
     card.className = "card card-error";
-    card.append(el("p", "status status-error", "No reading came back."));
+    card.append(el("p", "status status-error", t("No reading came back.")));
     return card;
   }
 
@@ -472,13 +474,13 @@ function renderBody(response, card) {
   card.append(plainSummary(res.reading.behaviors, (translation.channels || []).some((c) => c.id === "hearing")));
   card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
-    for (const n of res.notes) card.append(el("p", "note", n));
+    for (const n of res.notes) card.append(el("p", "note", t(n)));
   }
 
   const active = (res.reading.behaviors || []).filter((b) => b.state !== "none");
   if (active.length === 0) {
     card.className = "card card-nothing";
-    card.append(el("p", "status", "No behavior crossed the threshold."));
+    card.append(el("p", "status", t("No behavior crossed the threshold.")));
   } else {
     card.className = "card card-reading";
     for (const b of active) card.append(behaviorLine(b));
@@ -510,7 +512,7 @@ async function post(path, body, card, typed) {
       if (r.status === 422) {
         res = { error: "the server rejected that input (it must be 1–500 characters)" };
       } else if (!r.ok) {
-        res = { error: "server error (HTTP " + r.status + ")" };
+        res = { error: t("server error (HTTP {s})", { s: r.status }) };
       } else {
         res = await r.json();
       }
@@ -526,15 +528,15 @@ async function post(path, body, card, typed) {
 
 function sendMessage(text) {
   if (busy) {
-    formError.textContent = "Wait for the current simulation to finish.";
+    formError.textContent = t("Wait for the current simulation to finish.");
     return false;
   }
   const message = String(text).trim();
   const length = [...message].length; // code points, as the server counts characters
   if (length < 1 || length > MAX_LEN) {
     formError.textContent = length < 1
-      ? "Type a message first."
-      : "Keep it to " + MAX_LEN + " characters.";
+      ? t("Type a message first.")
+      : t("Keep it to {n} characters.", { n: MAX_LEN });
     textarea.focus();
     return false;
   }
@@ -547,7 +549,7 @@ function sendMessage(text) {
 function stimulate(ch) {
   if (busy) return;
   const intensity = ch.chip_intensity || "med";
-  addUserBubble(ch.label + " · " + intensity, "stim", senseMark(ch.id, ch));
+  addUserBubble(t(ch.label) + " · " + t(intensity), "stim", senseMark(ch.id, ch));
   post("/api/stimulate", { channels: [{ id: ch.id, intensity }] }, newCard(), false);
 }
 
@@ -583,7 +585,7 @@ async function loadChannels() {
     if (!r.ok) throw new Error("HTTP " + r.status);
     channels = await r.json();
   } catch (e) {
-    chipsBox.append(el("span", "form-error", "Could not load channels."));
+    chipsBox.append(el("span", "form-error", t("Could not load channels.")));
     return;
   }
   for (const ch of channels) {
@@ -591,11 +593,29 @@ async function loadChannels() {
     btn.type = "button";
     const mark = senseMark(ch.id, ch);
     if (mark) btn.append(mark);
-    btn.append(document.createTextNode(" " + ch.label));
-    if (ch.note) btn.title = ch.note;
+    btn.append(document.createTextNode(" " + t(ch.label)));
+    if (ch.note) btn.title = t(ch.note);
     btn.addEventListener("click", () => stimulate(ch));
     chipsBox.append(btn);
   }
+  addWelcome();
+}
+
+// the first card in the chat: an idle fly, starter messages and a way into the Lab
+function addWelcome() {
+  const card = newCard();
+  card.className = "card card-welcome";
+  const fly = makeFly();
+  fly.setAttribute("aria-label", "Fly illustration: waiting for you");
+  card.append(specimen(fly, "Waiting for you"));
+  const body = el("div", "welcome-body");
+  body.append(el("h2", null, t("Say hi to the fly")),
+    el("p", "hint", t("Tap a message to start, or type your own below.")),
+    examplePrompts());
+  const lab = el("a", "welcome-lab", t("Teach it a word in the Lab →"));
+  lab.href = "lab.html";
+  body.append(lab);
+  card.append(body);
 }
 
 loadChannels();

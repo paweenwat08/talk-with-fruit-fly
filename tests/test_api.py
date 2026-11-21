@@ -125,6 +125,12 @@ def test_static_mounted(client):
     assert client.get("/").status_code == 200
 
 
+@pytest.mark.parametrize("path", ["/", "/lab.html", "/lab.js", "/i18n.js", "/style.css"])
+def test_page_files_are_rechecked(client, path):
+    # without this, browsers keep an old lab.js after an update (half-translated pages)
+    assert client.get(path).headers["cache-control"] == "no-cache"
+
+
 def test_missing_weights_exits(monkeypatch, tmp_path):
     monkeypatch.setattr(api, "WEIGHTS_NPZ", tmp_path / "w.npz")
     monkeypatch.setattr(api, "NEURON_INDEX", tmp_path / "i.parquet")

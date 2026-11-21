@@ -33,12 +33,23 @@ feelings:
     meaning: pleasant, loving or rewarding in general
     channel: sugar
     max_level: low
+    keywords:  # keyword translator only; AI translators choose by `meaning`
+      en: [good, love, cute, nice, great, well done, thank, thanks, beautiful, pretty, friend, happy,
+           yay, awesome, smart, clever, best]
+      th: [ดี, รัก, น่ารัก, เก่ง, ขอบคุณ, ชอบ, เพื่อน, สวย, ดีใจ]
   - id: bad
     label: Bad
     meaning: unpleasant, sad or harmful in general
     channel: bitter
     max_level: low
+    keywords:
+      en: [bad, hate, stupid, ugly, go away, get lost, shut up, annoying, sad, angry, mad, kill, die,
+           hurt, pain, sick, cry, naughty]
+      th: [เกลียด, แย่, ไม่ดี, โง่, น่าเกลียด, ไปให้พ้น, เศร้า, เสียใจ, โกรธ, ตาย, เจ็บ, ป่วย, ร้องไห้]
   - id: hunger
     label: Hunger
     meaning: being hungry or starving
     channel: null
+    keywords:
+      en: [hungry, starving, hunger]
+      th: [หิว]
