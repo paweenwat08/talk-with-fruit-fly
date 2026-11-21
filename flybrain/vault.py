@@ -365,7 +365,7 @@ class Vault:
 
     def reset(self) -> Path:
         dest = self._archive_dir()
-        for name in ("Words", "Memory", "Fly.md"):
+        for name in ("Words", "Memory", "Fly.md", "Answers"):  # Answers/: flybrain.answer_store
             src = self.root / name
             if src.exists():
                 shutil.move(str(src), str(dest / name))
