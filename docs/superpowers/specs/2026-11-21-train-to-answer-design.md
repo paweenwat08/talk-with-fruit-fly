@@ -86,9 +86,12 @@ practice doesn't help. It only answers trained cues.
   updates one factor vector. Trials = 4 × total options (≤ 160 for 10 × 4).
 - **Answering**: weights = base + the answer memory only (learned words not applied). For each
   option, one test arm of `test_trials` flies smelling cue + option (MBON background as in the
-  T-maze). Each fly picks among the options with probability softmax(beta × drive) using that
-  fly's drive per option (the N-way form of `tmaze.preference`); report the count per option and
-  the winner (most flies). Seeds derived from the cue and option words, so the same question gives
+  T-maze). Each fly gives the option its own brain drives most; report the count per option and
+  the winner (most flies). *Changed during building:* the first version used the T-maze's walking
+  noise, softmax(beta × drive). On the real model a trained pair's margin is ~30 drive units with a
+  fly-to-fly spread of ~3, so every brain prefers the right answer, but beta (calibrated for word
+  preferences hundreds of times larger) turned that into a near-random 30–40% vote and 1–2 of 3
+  right. Answering has no maze to walk, so the walking noise is left out. Seeds derived from the cue and option words, so the same question gives
   the same answer until the memory changes; results cached per memory checksum.
 - **Self-test after training** = the same answering procedure on every trained cue; "correct" when
   the winner is the right option.

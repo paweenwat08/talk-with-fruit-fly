@@ -2,8 +2,8 @@
 docs/superpowers/specs/2026-11-21-train-to-answer-design.md).
 
 Training smells cue + option together: the right option with reward (PAM), wrong ones with
-punishment (PPL1). Answering smells cue + each option; every fly picks one option with
-softmax(beta * drive) over its own MBON drives, and the option most flies pick wins. The fly
+punishment (PPL1). Answering smells cue + each option; every fly picks the option with its
+highest MBON drive, and the option most flies pick wins. The fly
 memorises pairs; it doesn't understand them (about 10 pairs before memories interfere).
 """
 import dataclasses
@@ -116,12 +116,11 @@ def answer(cue: str, options, base, mcfg, factors, simulate_fn, settings) -> dic
         arm = dataclasses.replace(settings, trials=int(p["test_trials"]), sim_ms=float(p["trial_ms"]),
                                   seed=_derive(settings.seed, "answer-arm", cue, opt))
         drives.append(tmaze.drive(simulate_fn(weights, _merge(bg, _pair(cue, opt, mcfg)), arm).trial_hz, mcfg))
-    d = np.stack(drives)                                   # (options, flies)
-    x = np.clip(float(p["beta"]) * (d - d.max(axis=0)), -500.0, 0.0)
-    prob = np.exp(x) / np.exp(x).sum(axis=0)
-    rng = np.random.default_rng(_derive(settings.seed, "answer-choice", cue, *options))
-    picks = [int(rng.choice(len(options), p=prob[:, i])) for i in range(d.shape[1])]
-    counts = {opt: picks.count(i) for i, opt in enumerate(options)}
+    # Each fly gives the option its own brain drives most (ties: first listed). No T-maze walking
+    # noise (beta): it was calibrated for word preferences hundreds of times larger than a trained
+    # pair's margin, and would turn a clear, consistent brain preference into a near-random vote.
+    picks = np.argmax(np.stack(drives), axis=0)            # (options, flies) -> option per fly
+    counts = {opt: int(np.sum(picks == i)) for i, opt in enumerate(options)}
     winner = max(options, key=lambda o: counts[o])        # ties: the first option listed
     return {"cue": cue, "winner": winner, "counts": counts, "n": len(picks)}
 

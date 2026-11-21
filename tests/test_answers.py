@@ -107,3 +107,24 @@ def test_self_test_scores_items():
     for r, it in zip(out["items"], ITEMS):
         assert (r["cue"], r["answer"], r["wrong"]) == (it.cue, it.answer, list(it.wrong))
         assert r["correct"] == (r["winner"] == it.answer)
+
+
+def test_each_fly_gives_its_own_brains_top_answer(monkeypatch):
+    # no walking noise (beta) in answering: fly i picks the option with its highest MBON drive
+    import flybrain.answers as qa
+    w, mc = toy()
+    fake = iter([np.array([10.0, 10.0, 10.0]), np.array([11.0, 9.0, 11.0])])
+    monkeypatch.setattr(qa.tmaze, "drive", lambda trial_hz, mcfg: next(fake))
+    res = answer("hungry", ("eat", "sleep"), w, mc, np.ones(len(mc.syn_pos)), Stub(), SimSettings(seed=1))
+    assert res["counts"] == {"eat": 1, "sleep": 2} and res["winner"] == "sleep" and res["n"] == 3
+
+
+def test_small_but_consistent_margin_wins_every_fly(monkeypatch):
+    # the real model's trained margin (~30) is tiny next to 1/beta; it must still win every fly
+    import flybrain.answers as qa
+    w, mc = toy()
+    mc.params["beta"] = 0.001
+    fake = iter([np.full(100, 530.0), np.full(100, 500.0)])
+    monkeypatch.setattr(qa.tmaze, "drive", lambda trial_hz, mcfg: next(fake))
+    res = answer("hungry", ("eat", "sleep"), w, mc, np.ones(len(mc.syn_pos)), Stub(), SimSettings(seed=1))
+    assert res["counts"] == {"eat": 100, "sleep": 0}
