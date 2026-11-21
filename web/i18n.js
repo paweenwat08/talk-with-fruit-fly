@@ -319,6 +319,7 @@ const TH = {
   "Brain map: {n} neurons fired above rest": "แผนที่สมอง: เซลล์ประสาท {n} ตัวยิงมากกว่าตอนพัก",
   "{n} of {total} neurons fired above rest": "เซลล์ประสาท {n} จาก {total} ตัวยิงมากกว่าตอนพัก",
   "No neuron fired more than at rest for this message.": "ไม่มีเซลล์ประสาทตัวไหนยิงมากกว่าตอนพักสำหรับข้อความนี้",
+  "({h} not drawn: FlyWire has no position for them)": "(ไม่ได้วาด {h} ตัว: FlyWire ไม่มีตำแหน่งของเซลล์เหล่านี้)",
 
   // ---------- starter fly ----------
   "Start from the starter fly": "เริ่มจากแมลงวันตั้งต้น",

@@ -233,7 +233,7 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
             path = brain_map.ensure_positions(ANNOTATIONS_TSV, NEURON_INDEX, BRAIN_MAP_BIN)
         except FileNotFoundError:
             raise HTTPException(404, "Run scripts/build_brain_map.py after downloading the FlyWire annotations")
-        return FileResponse(path, media_type="application/octet-stream")
+        return FileResponse(path, media_type="application/octet-stream", headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/channels")
     def channels():

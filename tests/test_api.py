@@ -451,3 +451,13 @@ def test_starter_route_404_when_missing(lclient, lab):
     lab.start_from_starter = missing
     r = lclient.post("/api/lab/starter", json={})
     assert r.status_code == 404 and r.json()["detail"] == "The starter fly isn't in this copy of the project"
+
+
+def test_brain_map_is_rechecked_by_browsers(monkeypatch, tmp_path, lclient):
+    # after the brain weights are rebuilt, an old cached positions file would draw neurons in the wrong place
+    from test_brain_map import _write_inputs
+    tsv, idx = _write_inputs(tmp_path)
+    monkeypatch.setattr(api, "ANNOTATIONS_TSV", tsv)
+    monkeypatch.setattr(api, "NEURON_INDEX", idx)
+    monkeypatch.setattr(api, "BRAIN_MAP_BIN", tmp_path / "brain_map.bin")
+    assert lclient.get("/api/brain-map").headers["cache-control"] == "no-cache"
