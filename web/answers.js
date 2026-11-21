@@ -58,7 +58,7 @@
   function collect() {
     return [...rows.children].map((li) => {
       const [cue, right, wrong] = [...li.querySelectorAll("input")].map((i) => i.value.trim());
-      return { li, cue, right, wrong: wrong.split(/[,،、]/).map((w) => w.trim()).filter(Boolean) };
+      return { li, cue, right, wrong: wrong.split(/[,،、\s]+/).map((w) => w.trim()).filter(Boolean) };
     }).filter((r) => r.cue || r.right || r.wrong.length);
   }
 

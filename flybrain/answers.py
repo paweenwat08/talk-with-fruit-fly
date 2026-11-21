@@ -36,9 +36,12 @@ class AnswerItem:
 
 def _word(value, what: str) -> str:
     try:
-        return normalize_word(value)
+        word = normalize_word(value)
     except (ValueError, TypeError, AttributeError):
         raise ValueError(f"{what} must be a word of 1-30 characters (not only punctuation)") from None
+    if any(c.isspace() for c in word):  # "นอน บิน" would silently train as one option
+        raise ValueError(f"{what} must be one word (no spaces)")
+    return word
 
 
 def parse_items(raw) -> list[AnswerItem]:

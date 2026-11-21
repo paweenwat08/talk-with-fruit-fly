@@ -128,3 +128,12 @@ def test_small_but_consistent_margin_wins_every_fly(monkeypatch):
     monkeypatch.setattr(qa.tmaze, "drive", lambda trial_hz, mcfg: next(fake))
     res = answer("hungry", ("eat", "sleep"), w, mc, np.ones(len(mc.syn_pos)), Stub(), SimSettings(seed=1))
     assert res["counts"] == {"eat": 100, "sleep": 0}
+
+
+@pytest.mark.parametrize("field", ["cue", "answer", "wrong"])
+def test_parse_rejects_spaces_inside_a_word(field):
+    # Thai rarely uses commas: "นอน บิน" must not become one silent option
+    raw = {"cue": "หิว", "answer": "กิน", "wrong": ["นอน"]}
+    raw[field] = ["นอน บิน"] if field == "wrong" else "กิน ข้าว"
+    with pytest.raises(ValueError, match="one word"):
+        parse_items([raw])
