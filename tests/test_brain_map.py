@@ -57,3 +57,80 @@ def test_empty_activity_when_nothing_rises():
 def test_none_without_bins():
     r = FiringRates(np.ones(4), np.zeros(4))
     assert brain_map.activity(r, BASE, [], sim_ms=100.0, trials=1) is None
+
+
+# -- positions file ------------------------------------------------------------------------
+
+import struct
+
+import pandas as pd
+import pytest
+
+ROOTS = [11, 12, 13, 14, 15, 16]
+
+
+def _write_inputs(tmp_path, n_index=6):
+    tsv = tmp_path / "ann.tsv"
+    rows = [  # root_id, pos_x, pos_y, super_class
+        (11, 1000.0, 500.0, "sensory"), (12, 3000.0, 500.0, "optic"), (13, 2000.0, 1500.0, "central"),
+        (14, 1000.0, 1500.0, "motor"), (15, 2500.0, 1000.0, "weird_new_class"),
+    ]  # 16 has no row: hidden
+    pd.DataFrame(rows, columns=["root_id", "pos_x", "pos_y", "super_class"]).assign(pos_z=1.0, side="left") \
+        .to_csv(tsv, sep="\t", index=False)
+    idx = tmp_path / "index.parquet"
+    pd.DataFrame({"root_id": ROOTS[:n_index], "primary_type": ["x"] * n_index}).to_parquet(idx)
+    return tsv, idx
+
+
+def _read(path):
+    b = path.read_bytes()
+    assert b[:8] == b"FLYMAP1\0"
+    n, placed = struct.unpack("<II", b[8:16])
+    xy = np.frombuffer(b[16:16 + 4 * n], "<u2").reshape(n, 2)
+    cls = np.frombuffer(b[16 + 4 * n:16 + 5 * n], np.uint8)
+    return n, placed, xy, cls
+
+
+def test_build_layout_and_hidden_neuron(tmp_path):
+    tsv, idx = _write_inputs(tmp_path)
+    out = tmp_path / "brain_map.bin"
+    assert brain_map.build_positions(tsv, idx, out) == 5
+    n, placed, xy, cls = _read(out)
+    assert (n, placed) == (6, 5) and cls[5] == brain_map.HIDDEN
+    assert xy[0].tolist() == [0, 0]                    # min x, min y
+    assert xy[1, 0] == 65535                           # widest axis spans the full range
+    assert xy[3, 1] == 65535 // 2                      # y keeps the aspect (x range 2000, y range 1000)
+
+
+def test_class_bytes(tmp_path):
+    tsv, idx = _write_inputs(tmp_path)
+    out = tmp_path / "brain_map.bin"
+    brain_map.build_positions(tsv, idx, out)
+    cls = _read(out)[3]
+    c = brain_map.CLASSES
+    assert cls[:5].tolist() == [c.index("sensory"), c.index("optic"), c.index("central"), c.index("motor"), 0]
+
+
+def test_ensure_rebuilds_on_count_mismatch(tmp_path):
+    tsv, idx = _write_inputs(tmp_path, n_index=4)
+    out = tmp_path / "brain_map.bin"
+    brain_map.build_positions(tsv, idx, out)
+    assert _read(out)[0] == 4
+    _, idx6 = _write_inputs(tmp_path, n_index=6)
+    brain_map.ensure_positions(tsv, idx6, out, n_neurons=6)
+    assert _read(out)[0] == 6
+
+
+def test_ensure_keeps_matching_file(tmp_path):
+    tsv, idx = _write_inputs(tmp_path)
+    out = tmp_path / "brain_map.bin"
+    brain_map.build_positions(tsv, idx, out)
+    before = out.stat().st_mtime_ns
+    tsv.unlink()  # not needed when the file already matches
+    assert brain_map.ensure_positions(tsv, idx, out, n_neurons=6) == out
+    assert out.stat().st_mtime_ns == before
+
+
+def test_ensure_missing_tsv_raises(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        brain_map.ensure_positions(tmp_path / "no.tsv", tmp_path / "no.parquet", tmp_path / "o.bin", n_neurons=6)

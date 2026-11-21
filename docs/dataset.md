@@ -14,6 +14,20 @@
 - `connections_princeton.csv.gz`
 - `consolidated_cell_types.csv.gz`
 
+### Neuron positions (brain map)
+
+- `flywire_annotations/Supplemental_file1_neuron_annotations.tsv` (~32 MB, git-ignored), downloaded
+  2026-11-21 from
+  https://raw.githubusercontent.com/flyconnectome/flywire_annotations/main/supplemental_files/Supplemental_file1_neuron_annotations.tsv
+  (Schlegel et al. 2024, *Whole-brain annotation and multi-connectome cell typing of Drosophila*).
+  `root_id` is FlyWire 783; `pos_x/pos_y/pos_z` are anchor points in 4×4×40 nm voxels.
+- Used only for `data/processed/brain_map.bin` (front-view x/y and a coarse class per model neuron;
+  `scripts/build_brain_map.py`, also built by the server on first use). 138,571 of 138,584 model
+  neurons have a position.
+- **Licence:** none stated in that repository at download time (its README asks for citation).
+  Cite Schlegel et al. 2024 and Dorkenwald et al. 2024; review the licence before any
+  redistribution. Neither file is committed.
+
 ## Processing
 
 The connection data was inspected and transformed into regional and whole-brain edge tables. Neuron graph metrics were calculated, and cell-type annotations were joined to the graph metrics.
