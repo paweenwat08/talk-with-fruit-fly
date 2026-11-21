@@ -236,11 +236,11 @@ def test_answers_job_trains_saves_and_scores(env):
 def test_answers_job_failure_keeps_old_memory(env):
     lab, sim, fly, vault = env
     train_answers_job(lab)
-    before = load_answers(vault.root, len(lab.mcfg.syn_pos))
+    before = load_answers(vault.root, lab.mcfg.syn_key)
     sim.fail_on = len(sim.calls) + 3
     j = wait(lab, lab.start_answers([{"cue": "scared", "answer": "fly", "wrong": ["eat"]}]))
     assert j["state"] == "failed"
-    after = load_answers(vault.root, len(lab.mcfg.syn_pos))
+    after = load_answers(vault.root, lab.mcfg.syn_key)
     assert after["items"] == before["items"]
 
 

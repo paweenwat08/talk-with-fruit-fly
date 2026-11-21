@@ -132,7 +132,7 @@ class LabService:
                                            on_trial=job["trials"].append)
                 result = qa.self_test(items, self.base, self.mcfg, factors, self._simulate, self.settings)
                 with self._vault_lock:
-                    note = answer_store.save(self.vault.root, items, factors, result)
+                    note = answer_store.save(self.vault.root, items, factors, result, self.mcfg.syn_key)
                     self._answer_cache = {}
                 job["vault_note"] = str(note)
                 job["result"] = result
@@ -150,7 +150,7 @@ class LabService:
                 st = path.stat()
             except OSError:
                 return None, None
-            return answer_store.load(self.vault.root, len(self.mcfg.syn_pos)), (st.st_mtime_ns, st.st_size)
+            return answer_store.load(self.vault.root, self.mcfg.syn_key), (st.st_mtime_ns, st.st_size)
 
     def answers(self) -> dict:
         try:
