@@ -2,14 +2,15 @@
 
 ## Set up (fresh clone)
 
-1. Create a virtual environment: `python -m venv .venv`
-2. Install dependencies: `.venv/Scripts/python -m pip install -r requirements.txt`
-3. Get the FlyWire data (v783, CC BY-NC 4.0; see `docs/dataset.md`). Set `CODEX_API_TOKEN` to your FlyWire Codex API token in your environment, then run `scripts/download_codex.py` once per product:
-   `.venv/Scripts/python scripts/download_codex.py connections`
-   `.venv/Scripts/python scripts/download_codex.py cell_types`
-   The files land in `data/raw/` (git-ignored).
-4. Build the weights (writes `data/processed/`):
-   `.venv/Scripts/python scripts/build_brain_weights.py`
+1. Create a virtual environment and install the packages:
+   `python -m venv .venv`
+   `.venv/Scripts/python -m pip install -r requirements.txt`
+2. Get a free FlyWire Codex API token (sign in at https://codex.flywire.ai) and set it as `CODEX_API_TOKEN` in your environment. The data is FlyWire v783, CC BY-NC 4.0 (see `docs/dataset.md`).
+3. Run the setup script. It skips what's done, downloads the connectome, builds the brain weights, fetches the neuron positions for the brain map, and says exactly what to do if a step needs you:
+   `.venv/Scripts/python scripts/setup_fly.py`
+   (`--check` only reports.) The starter fly in `starter/` is loaded into your empty vault the first time the server starts.
+
+The manual steps the script runs: `scripts/download_codex.py connections`, `scripts/download_codex.py cell_types`, `scripts/build_brain_weights.py`, `scripts/build_brain_map.py`.
 
 ## Run it
 
