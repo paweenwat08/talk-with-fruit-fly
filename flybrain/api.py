@@ -108,13 +108,29 @@ class TeachRequest(BaseModel):
     percent: Annotated[int, Field(ge=0, le=100)]
 
 
+class AnswerItemBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cue: Annotated[str, StringConstraints(max_length=60)]
+    answer: Annotated[str, StringConstraints(max_length=60)]
+    wrong: Annotated[list[Annotated[str, StringConstraints(max_length=60)]], Field(max_length=10)]
+
+
+class AnswersTrainRequest(BaseModel):
+    """Words are checked by flybrain.answers.parse_items, whose messages reach the page."""
+    model_config = ConfigDict(extra="forbid")
+
+    items: Annotated[list[AnswerItemBody], Field(max_length=20)]
+
+
 class TranslatorTest(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)] =         "here's some sugar water"
 
 
 def _internal_error() -> dict:
     return {"translation": {"channels": [], "unmapped": None, "source": None}, "reading": None,
-            "sim_info": None, "citations": [], "notes": [], "error": "internal error", "memories": []}
+            "sim_info": None, "citations": [], "notes": [], "error": "internal error", "memories": [],
+            "answer": None}
 
 
 def _vault_path() -> Path:
@@ -194,6 +210,15 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
             log.exception("memory lookup failed")
             return []
 
+    def answer_for(text: str):
+        if lab is None:
+            return None
+        try:
+            return lab.answer_for(text)
+        except Exception:
+            log.exception("answer lookup failed")
+            return None
+
     @app.get("/api/channels")
     def channels():
         return [{"id": c.id, "label": c.label, "emoji": c.emoji, "example": c.example,
@@ -206,12 +231,13 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
         except Exception:
             log.exception("talk failed")
             return _internal_error()
-        return {**out, "memories": memories_for(req.message)}
+        return {**out, "memories": memories_for(req.message), "answer": answer_for(req.message)}
 
     @app.post("/api/stimulate")
     def stimulate(req: StimulateRequest):
         try:
-            return {**service.stimulate([(c.id, c.intensity) for c in req.channels]), "memories": []}
+            return {**service.stimulate([(c.id, c.intensity) for c in req.channels]), "memories": [],
+                    "answer": None}  # chips carry no words, so no trained cue
         except Exception:
             log.exception("stimulate failed")
             return _internal_error()
@@ -280,6 +306,17 @@ def _lab_routes(app: FastAPI, lab) -> None:
     @app.post("/api/lab/reset", dependencies=[Depends(_same_origin)])
     def lab_reset():
         return {"archive": lab.reset()}
+
+    @app.post("/api/lab/answers/train", dependencies=[Depends(_same_origin)])
+    def lab_answers_train(body: AnswersTrainRequest):
+        try:
+            return {"job_id": lab.start_answers([i.model_dump() for i in body.items])}
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+
+    @app.get("/api/lab/answers")
+    def lab_answers():
+        return lab.answers()
 
     @app.get("/api/lab/odor")
     def lab_odor(word: str):
