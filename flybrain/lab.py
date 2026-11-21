@@ -10,7 +10,7 @@ import uuid
 
 import numpy as np
 
-from flybrain import brain
+from flybrain import answer_store, answers as qa, brain
 from flybrain.odor import normalize_word, odor_code
 from flybrain.protocol import ProtocolRequest, run_protocol, test_preference
 from flybrain.vault import _valence
@@ -45,6 +45,7 @@ class LabService:
         self._jobs: dict[str, dict] = {}
         self._mem_cache: dict[str, dict] = {}  # word -> memory line, valid for _mem_sig
         self._mem_sig: str | None = None
+        self._answer_cache: dict[tuple, dict] = {}  # (answers.npz signature, cue) -> answer
 
     def _simulate(self, weights, inputs, settings):
         return self.fly.run_exclusive(lambda: self._simulate_fn(weights, inputs, settings))
@@ -108,7 +109,80 @@ class LabService:
         with self._lab_lock, self._vault_lock:  # never between a memory job's sync and write
             path = self.vault.reset()
             self._invalidate()
+            self._answer_cache = {}
         return str(path)
+
+    # ----- trained answers (design 2026-11-21-train-to-answer) -------------------------------
+    def start_answers(self, raw_items) -> str:
+        """Validate (ValueError) and queue a training job; saved to the vault only if it finishes."""
+        items = qa.parse_items(raw_items)
+        job_id = uuid.uuid4().hex
+        job = {"state": "queued", "trials": [], "result": None, "error": None, "vault_note": None,
+               "total": qa.total_trials(items)}
+        self._jobs[job_id] = job
+        threading.Thread(target=self._run_answers, args=(job, items), daemon=True,
+                         name=f"answers-{job_id[:8]}").start()
+        return job_id
+
+    def _run_answers(self, job: dict, items) -> None:
+        with self._lab_lock:
+            job["state"] = "running"
+            try:
+                factors = qa.train_answers(items, self.base, self.mcfg, self._simulate, self.settings,
+                                           on_trial=job["trials"].append)
+                result = qa.self_test(items, self.base, self.mcfg, factors, self._simulate, self.settings)
+                with self._vault_lock:
+                    note = answer_store.save(self.vault.root, items, factors, result)
+                    self._answer_cache = {}
+                job["vault_note"] = str(note)
+                job["result"] = result
+                job["state"] = "done"
+            except Exception as e:  # noqa: BLE001 - shown to the user; saved answers unchanged
+                log.exception("answer training failed")
+                job["error"] = f"{type(e).__name__}: {e}"
+                job["state"] = "failed"
+
+    def _load_answers(self):
+        """(store dict | None, npz signature); AnswerStoreError propagates."""
+        with self._vault_lock:
+            path = self.vault.root / answer_store.FOLDER / answer_store.NPZ
+            try:
+                st = path.stat()
+            except OSError:
+                return None, None
+            return answer_store.load(self.vault.root, len(self.mcfg.syn_pos)), (st.st_mtime_ns, st.st_size)
+
+    def answers(self) -> dict:
+        try:
+            store, _ = self._load_answers()
+        except answer_store.AnswerStoreError as e:
+            return {"items": [], "score": None, "trained": None, "warning": str(e)}
+        if store is None:
+            return {"items": [], "score": None, "trained": None}
+        return {"items": store["result"]["items"], "score": store["result"]["score"], "trained": store["trained"]}
+
+    def answer_for(self, text: str) -> dict | None:
+        """The brain's answer for the first trained cue in `text`, or None."""
+        try:
+            store, sig = self._load_answers()
+        except answer_store.AnswerStoreError:
+            return None
+        if store is None:
+            return None
+        norm = norm_text(text)
+        found = [(pos, k) for k, it in enumerate(store["items"]) if (pos := find(it.cue, norm)) >= 0]
+        if not found:
+            return None
+        item = store["items"][min(found)[1]]  # earliest in the text; same spot: first trained
+        key = (sig, item.cue)
+        with self._vault_lock:
+            cached = self._answer_cache.get(key)
+        if cached is None:
+            cached = qa.answer(item.cue, item.options, self.base, self.mcfg, store["factors"],
+                               self._simulate, self.settings)
+            with self._vault_lock:
+                self._answer_cache[key] = cached
+        return dict(cached)
 
     def odor(self, word: str) -> dict:
         w = normalize_word(word)

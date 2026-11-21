@@ -256,6 +256,47 @@ const TH = {
   "Reset failed: {e}": "รีเซ็ตไม่สำเร็จ: {e}",
   "Archived to {p}": "ย้ายไปเก็บที่ {p}",
 
+  // ---------- lab: train it to answer ----------
+  "Train it to answer": "ฝึกให้ตอบ",
+  "Give each question a cue word, the right answer and 1 to 3 wrong ones. Then ask in Chat with a message that contains the cue.":
+    "ใส่คำสำคัญของแต่ละคำถาม คำตอบที่ถูก และคำตอบที่ผิด 1–3 คำ แล้วไปถามในแชตด้วยข้อความที่มีคำสำคัญนั้น",
+  "The fly memorises these pairs; it doesn't understand them. About 10 questions is its limit.":
+    "แมลงวันจำคู่เหล่านี้ได้ แต่ไม่ได้เข้าใจความหมาย จำได้ราว 10 คำถามเป็นอย่างมาก",
+  "Cue word": "คำสำคัญ",
+  "Right answer": "คำตอบที่ถูก",
+  "Wrong answers (space or comma between)": "คำตอบที่ผิด (คั่นด้วยเว้นวรรคหรือจุลภาค)",
+  "the cue must be one word (no spaces)": "คำสำคัญต้องเป็นคำเดียว (ไม่มีเว้นวรรค)",
+  "the right answer must be one word (no spaces)": "คำตอบที่ถูกต้องเป็นคำเดียว (ไม่มีเว้นวรรค)",
+  "Add question": "เพิ่มคำถาม",
+  "Train": "ฝึก",
+  "Remove question {n}": "ลบคำถามที่ {n}",
+  "Question {n}: cue word": "คำถามที่ {n}: คำสำคัญ",
+  "Question {n}: right answer": "คำถามที่ {n}: คำตอบที่ถูก",
+  "Question {n}: wrong answers": "คำถามที่ {n}: คำตอบที่ผิด",
+  "{a} of {n} flies answered '{w}'": "แมลงวัน {a} จาก {n} ตัวตอบ '{w}'",
+  "{c} of {t} right": "ตอบถูก {c} จาก {t} ข้อ",
+  "Trained answers: {c} of {t} right": "ฝึกตอบแล้ว: ถูก {c} จาก {t} ข้อ",
+  "Training trial {i} of {n}…": "กำลังฝึกรอบที่ {i} จาก {n}…",
+  "Training failed: {e}. The saved answers are unchanged.": "ฝึกไม่สำเร็จ: {e} คำตอบที่บันทึกไว้ไม่เปลี่ยน",
+  "Done. Ask in Chat with a message that contains a cue word.": "เสร็จแล้ว ลองถามในแชตด้วยข้อความที่มีคำสำคัญ",
+  "Question {n}:": "คำถามที่ {n}:",
+  "Add at least 1 question": "เพิ่มคำถามอย่างน้อย 1 ข้อ",
+  "The fly can learn at most 10 questions": "แมลงวันจำได้ไม่เกิน 10 คำถาม",
+  "give a cue word and answers": "ใส่คำสำคัญและคำตอบ",
+  "give 1 to 3 wrong answers": "ใส่คำตอบที่ผิด 1–3 คำ",
+  "the answers must all be different": "คำตอบทุกคำต้องไม่ซ้ำกัน",
+  "the cue can't also be an answer": "คำสำคัญเป็นคำตอบด้วยไม่ได้",
+  "the cue must be a word of 1-30 characters (not only punctuation)": "คำสำคัญต้องเป็นคำยาว 1–30 ตัวอักษร (ไม่ใช่เครื่องหมายล้วน)",
+  "the right answer must be a word of 1-30 characters (not only punctuation)": "คำตอบที่ถูกต้องเป็นคำยาว 1–30 ตัวอักษร (ไม่ใช่เครื่องหมายล้วน)",
+  "a wrong answer must be a word of 1-30 characters (not only punctuation)": "คำตอบที่ผิดต้องเป็นคำยาว 1–30 ตัวอักษร (ไม่ใช่เครื่องหมายล้วน)",
+  "The cue '{c}' is used twice": "คำสำคัญ '{c}' ถูกใช้ซ้ำ",
+
+  // ---------- chat: the fly's trained answer ----------
+  "The fly answers:": "แมลงวันตอบ:",
+  "{a} of {n} flies picked it": "แมลงวัน {a} จาก {n} ตัวเลือกคำนี้",
+  "The app found '{cue}' in your message; the brain chose from the answers you trained.":
+    "แอปเจอคำว่า '{cue}' ในข้อความของคุณ ส่วนสมองเป็นคนเลือกจากคำตอบที่คุณฝึกไว้",
+
   // ---------- settings drawer ----------
   "Close settings": "ปิดการตั้งค่า",
   "Currently using:": "ตอนนี้ใช้:",

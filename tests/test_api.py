@@ -165,6 +165,18 @@ class StubLab:
     def memories_for(self, text):
         return [{"word": "treat", "valence": "approach", "pi_vs_air": 0.4}] if "treat" in text else []
 
+    def start_answers(self, raw):
+        from flybrain.answers import parse_items
+        self.answer_items = parse_items(raw)
+        return "j1"
+
+    def answers(self):
+        return {"items": [], "score": None, "trained": None}
+
+    def answer_for(self, text):
+        return ({"cue": "hungry", "winner": "eat", "counts": {"eat": 80, "sleep": 20}, "n": 100}
+                if "hungry" in text else None)
+
 
 @pytest.fixture
 def lab():
@@ -335,3 +347,55 @@ def test_lab_writes_refuse_cross_site(lclient, lab, path, body):
     assert lclient.post(path, content=body or "{}", headers={"Content-Type": "application/json",
                                                               "Origin": "https://evil.example"}).status_code == 403
     assert lab.started == []
+
+
+# -- train the fly to answer -----------------------------------------------------------
+
+ANSWER_BODY = {"items": [{"cue": "hungry", "answer": "eat", "wrong": ["sleep"]}]}
+
+
+def test_answers_train_starts_job(lclient, lab):
+    r = lclient.post("/api/lab/answers/train", json=ANSWER_BODY)
+    assert r.status_code == 200 and r.json() == {"job_id": "j1"}
+    assert lab.answer_items[0].cue == "hungry"
+
+
+def test_answers_train_422_with_message(lclient):
+    r = lclient.post("/api/lab/answers/train", json={"items": []})
+    assert r.status_code == 422 and r.json()["detail"] == "Add at least 1 question"
+
+
+def test_answers_train_refuses_cross_origin(lclient):
+    r = lclient.post("/api/lab/answers/train", json=ANSWER_BODY, headers={"Origin": "http://evil.example"})
+    assert r.status_code == 403
+    r = lclient.post("/api/lab/answers/train", content="{}", headers={"Content-Type": "text/plain"})
+    assert r.status_code == 415
+
+
+def test_answers_get(lclient):
+    assert lclient.get("/api/lab/answers").json() == {"items": [], "score": None, "trained": None}
+
+
+def test_talk_has_answer(lclient):
+    assert lclient.post("/api/talk", json={"message": "hello"}).json()["answer"] is None
+    assert lclient.post("/api/talk", json={"message": "hungry?"}).json()["answer"]["winner"] == "eat"
+
+
+def test_stimulate_and_errors_have_no_answer(stub, lclient, lab):
+    r = lclient.post("/api/stimulate", json={"channels": [{"id": "sugar", "intensity": "high"}]})
+    assert r.json()["answer"] is None
+    stub.boom = True
+    c = TestClient(api.create_app(stub, lab))
+    assert c.post("/api/talk", json={"message": "hungry"}).json()["answer"] is None
+
+
+def test_answer_failure_does_not_break_talk(stub, lab):
+    def boom(text):
+        raise RuntimeError("secret")
+    lab.answer_for = boom
+    r = TestClient(api.create_app(stub, lab)).post("/api/talk", json={"message": "hungry"})
+    assert r.status_code == 200 and r.json()["answer"] is None and "secret" not in r.text
+
+
+def test_talk_without_lab_has_no_answer(client):
+    assert client.post("/api/talk", json={"message": "hungry"}).json()["answer"] is None

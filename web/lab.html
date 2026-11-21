@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M6 3h20a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H14l-6 5v-5H6a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z' fill='%23C4B5FD'/><ellipse cx='12.2' cy='15' rx='3' ry='6' transform='rotate(-28 12.2 15)' fill='%23FFFFFF' fill-opacity='.9' stroke='%230D0E10' stroke-width='.8'/><ellipse cx='19.8' cy='15' rx='3' ry='6' transform='rotate(28 19.8 15)' fill='%23FFFFFF' fill-opacity='.9' stroke='%230D0E10' stroke-width='.8'/><ellipse cx='16' cy='16' rx='2.5' ry='5' fill='%230D0E10'/><circle cx='16' cy='10' r='2.4' fill='%230D0E10'/><circle cx='14.6' cy='9.4' r='1.3' fill='%23E0453A'/><circle cx='17.4' cy='9.4' r='1.3' fill='%23E0453A'/></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="lab">
 <nav class="nav" aria-label="Main">
@@ -142,11 +142,28 @@
         <summary data-i18n>This fly's memory</summary>
         <ul id="memory-list" class="memory-list"></ul>
         <ul id="memory-warnings" class="plain warning-list"></ul>
+        <p id="memory-answers" class="small memory-answers" hidden></p>
         <button type="button" id="reset" class="ghost danger" data-i18n>Reset fly</button>
         <p id="reset-status" class="small" role="status"></p>
       </details>
     </aside>
   </div>
+
+  <section id="answers" class="answers-panel" aria-labelledby="answers-title">
+    <h2 id="answers-title" data-i18n>Train it to answer</h2>
+    <p class="hint" data-i18n>Give each question a cue word, the right answer and 1 to 3 wrong ones. Then ask in Chat with a message that contains the cue.</p>
+    <p class="answers-note" data-i18n>The fly memorises these pairs; it doesn't understand them. About 10 questions is its limit.</p>
+    <div class="answer-head" aria-hidden="true">
+      <span data-i18n>Cue word</span><span data-i18n>Right answer</span><span data-i18n>Wrong answers (space or comma between)</span>
+    </div>
+    <ol id="answer-rows" class="answer-rows"></ol>
+    <div class="step-actions">
+      <button type="button" id="answer-add" class="ghost" data-i18n>Add question</button>
+      <button type="button" id="answer-train" class="send" data-i18n>Train</button>
+    </div>
+    <p id="answer-status" class="run-status" role="status" aria-live="polite"></p>
+    <p id="answer-score" class="result-headline"></p>
+  </section>
 
   <footer class="foot">
     <p data-i18n>Model of anatomical connectivity, not a recording of a living fly.</p>
@@ -155,10 +172,11 @@
       <a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noopener license">CC BY-NC 4.0</a>.</p>
   </footer>
 
-  <script src="i18n.js"></script>
-  <script src="icons.js"></script>
-  <script src="feelings.js"></script>
-  <script src="lab.js"></script>
-  <script src="settings.js"></script>
+  <script src="i18n.js?v=3"></script>
+  <script src="icons.js?v=3"></script>
+  <script src="feelings.js?v=3"></script>
+  <script src="lab.js?v=3"></script>
+  <script src="answers.js?v=3"></script>
+  <script src="settings.js?v=3"></script>
 </body>
 </html>

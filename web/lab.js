@@ -556,6 +556,7 @@ function fail(message) {
 // ---------- memory panel ----------
 
 async function loadMemory() {
+  if (typeof window.refreshAnswerSummary === "function") window.refreshAnswerSummary();  // answers.js
   const list = $("memory-list");
   const warnings = $("memory-warnings");
   let data;

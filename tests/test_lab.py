@@ -206,3 +206,114 @@ def test_odor_and_reset(env):
     learn(lab, "treat")
     path = lab.reset()
     assert os.path.isdir(path) and lab.memory()["words"] == []
+
+
+# ----- train the fly to answer ---------------------------------------------------------------
+
+from flybrain.answer_store import load as load_answers
+
+ANSWER_ITEMS = [{"cue": "hungry", "answer": "eat", "wrong": ["sleep"]},
+                {"cue": "sleepy", "answer": "sleep", "wrong": ["eat"]}]
+
+
+def train_answers_job(lab, items=ANSWER_ITEMS):
+    j = wait(lab, lab.start_answers(items))
+    assert j["state"] == "done", j
+    return j
+
+
+def test_answers_job_trains_saves_and_scores(env):
+    lab, sim, fly, vault = env
+    jid = lab.start_answers(ANSWER_ITEMS)
+    assert lab.job(jid)["total"] == 16
+    j = wait(lab, jid)
+    assert j["state"] == "done" and len(j["trials"]) == 16
+    assert j["result"]["score"]["total"] == 2
+    assert (vault.root / "Answers" / "answers.npz").exists()
+    assert lab.answers()["score"] == j["result"]["score"]
+
+
+def test_answers_job_failure_keeps_old_memory(env):
+    lab, sim, fly, vault = env
+    train_answers_job(lab)
+    before = load_answers(vault.root, len(lab.mcfg.syn_pos))
+    sim.fail_on = len(sim.calls) + 3
+    j = wait(lab, lab.start_answers([{"cue": "scared", "answer": "fly", "wrong": ["eat"]}]))
+    assert j["state"] == "failed"
+    after = load_answers(vault.root, len(lab.mcfg.syn_pos))
+    assert after["items"] == before["items"]
+
+
+def test_answers_validation_error_raises_before_queueing(env):
+    lab, sim, fly, vault = env
+    n = len(lab._jobs)
+    with pytest.raises(ValueError):
+        lab.start_answers([])
+    assert len(lab._jobs) == n
+
+
+def test_answer_for_finds_first_cue_any_case(env):
+    lab, sim, fly, vault = env
+    train_answers_job(lab)
+    res = lab.answer_for("Sleepy? are you HUNGRY")
+    assert res["cue"] == "sleepy" and set(res["counts"]) == {"sleep", "eat"}
+
+
+def test_answer_for_thai_cue_inside_longer_text(env):
+    lab, sim, fly, vault = env
+    train_answers_job(lab, [{"cue": "หิว", "answer": "กิน", "wrong": ["นอน"]}])
+    res = lab.answer_for("หิวข้าวมั้ย")
+    assert res["cue"] == "หิว" and set(res["counts"]) == {"กิน", "นอน"}
+
+
+def test_answer_for_none_without_store_or_cue(env):
+    lab, sim, fly, vault = env
+    assert lab.answer_for("hungry?") is None
+    train_answers_job(lab)
+    assert lab.answer_for("hello there") is None
+
+
+def test_answer_for_corrupt_store_is_none_and_answers_warns(env):
+    lab, sim, fly, vault = env
+    train_answers_job(lab)
+    (vault.root / "Answers" / "answers.npz").write_bytes(b"junk")
+    assert lab.answer_for("hungry?") is None
+    out = lab.answers()
+    assert out["items"] == [] and "train the answers again" in out["warning"]
+
+
+def test_chat_uses_old_memory_until_job_saves(env):
+    lab, sim, fly, vault = env
+    train_answers_job(lab)
+    old = lab.answer_for("hungry?")
+    sim.gate.clear()
+    jid = lab.start_answers([{"cue": "hungry", "answer": "fly", "wrong": ["swim", "run"]}])
+    assert sim.waiting.wait(10)
+    assert lab.answer_for("hungry?") == old  # cached: the new memory isn't saved yet
+    sim.gate.set()
+    assert wait(lab, jid)["state"] == "done"
+    assert set(lab.answer_for("hungry?")["counts"]) == {"fly", "swim", "run"}
+
+
+def test_reset_stops_answers(env):
+    lab, sim, fly, vault = env
+    train_answers_job(lab)
+    lab.reset()
+    assert lab.answer_for("hungry?") is None
+    assert lab.answers()["items"] == []
+
+
+def test_answer_simulations_go_through_run_exclusive(env):
+    lab, sim, fly, vault = env
+    train_answers_job(lab)
+    before = fly.calls
+    lab.answer_for("hungry?")
+    assert fly.calls == before + 2
+
+
+def test_answer_for_two_cues_at_same_position(env):
+    lab, sim, fly, vault = env
+    train_answers_job(lab, [{"cue": "หิว", "answer": "กิน", "wrong": ["นอน"]},
+                            {"cue": "หิวน้ำ", "answer": "ดื่ม", "wrong": ["นอน"]}])
+    res = lab.answer_for("หิวน้ำไหม")
+    assert res["cue"] == "หิว"  # same position: the first trained question wins
