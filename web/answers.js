@@ -164,7 +164,15 @@
   window.refreshAnswerSummary = async function () {
     try {
       const r = await fetch("/api/lab/answers");
-      if (r.ok) showScore((await r.json()).score);
+      if (!r.ok) return;
+      const score = (await r.json()).score;
+      showScore(score);
+      if (!score) {  // nothing saved any more (e.g. "Reset fly"): old ✓/✗ lines would mislead
+        for (const p of rows.querySelectorAll(".answer-result")) {
+          p.textContent = "";
+          p.className = "answer-result small";
+        }
+      }
     } catch (e) { /* keep the old line */ }
   };
   load();

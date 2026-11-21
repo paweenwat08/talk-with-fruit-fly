@@ -22,6 +22,12 @@
 
 3. Open http://localhost:8000
 
+### Brain map
+
+Each chat card has a "See the brain 🧠" button: a replay of the neurons the simulation drove above rest, in 50 ms steps, at their real positions (front view). It needs the public FlyWire annotation table once (~32 MB, Schlegel et al. 2024): save
+https://raw.githubusercontent.com/flyconnectome/flywire_annotations/main/supplemental_files/Supplemental_file1_neuron_annotations.tsv
+as `data/raw/flywire_annotations/Supplemental_file1_neuron_annotations.tsv` (git-ignored). The server builds `data/processed/brain_map.bin` from it on first use (or run `.venv/Scripts/python scripts/build_brain_map.py`). Without it, the button is hidden. See `docs/dataset.md` for the source and licence note.
+
 ### Translators
 
 A translator turns a typed message (English or Thai) into the fly's 5 senses: sugar, water, bitter, antenna touch and looming shadow. There are four backends:

@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS_NPZ = PROJECT_ROOT / "data" / "processed" / "brain_weights.npz"
 NEURON_INDEX = PROJECT_ROOT / "data" / "processed" / "neuron_index.parquet"
+ANNOTATIONS_TSV = PROJECT_ROOT / "data" / "raw" / "flywire_annotations" / "Supplemental_file1_neuron_annotations.tsv"
+BRAIN_MAP_BIN = PROJECT_ROOT / "data" / "processed" / "brain_map.bin"
 CHANNELS_YAML = PROJECT_ROOT / "config" / "channels.yaml"
 MEMORY_YAML = PROJECT_ROOT / "config" / "memory.yaml"
 FEELINGS_YAML = PROJECT_ROOT / "config" / "feelings.yaml"
@@ -130,7 +132,7 @@ class TranslatorTest(BaseModel):
 def _internal_error() -> dict:
     return {"translation": {"channels": [], "unmapped": None, "source": None}, "reading": None,
             "sim_info": None, "citations": [], "notes": [], "error": "internal error", "memories": [],
-            "answer": None}
+            "answer": None, "activity": None}
 
 
 def _vault_path() -> Path:
@@ -218,6 +220,17 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
         except Exception:
             log.exception("answer lookup failed")
             return None
+
+    @app.get("/api/brain-map")
+    def brain_map_positions():
+        """Neuron positions for the brain map (flybrain.brain_map), built once from the annotations."""
+        from fastapi.responses import FileResponse
+        from flybrain import brain_map
+        try:
+            path = brain_map.ensure_positions(ANNOTATIONS_TSV, NEURON_INDEX, BRAIN_MAP_BIN)
+        except FileNotFoundError:
+            raise HTTPException(404, "Run scripts/build_brain_map.py after downloading the FlyWire annotations")
+        return FileResponse(path, media_type="application/octet-stream")
 
     @app.get("/api/channels")
     def channels():

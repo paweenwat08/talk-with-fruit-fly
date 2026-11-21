@@ -27,6 +27,8 @@ import numpy as np
 
 from flybrain.models import FiringRates, SimSettings, Weights
 
+BIN_MS = 50.0  # spike-count bins for the brain map (design 2026-11-21-brain-map)
+
 PARAMS = {
     "v_rest_mv": -52.0,  # repo model.py:22 v_0
     "v_reset_mv": -52.0,  # repo model.py:23 v_rst
@@ -111,6 +113,8 @@ def simulate(weights: Weights, inputs: dict, settings: SimSettings) -> FiringRat
     g = np.zeros(M, dtype=np.float32)
     last = np.full(M, -1, dtype=np.int64)  # step at which the stored state is valid
     counts = np.zeros(M, dtype=np.int32)
+    n_bins = max(1, int(np.ceil(settings.sim_ms / BIN_MS)))
+    bins = np.zeros((N, n_bins), dtype=np.uint16)  # spikes per neuron per bin, all trials
     empty = np.empty(0, dtype=np.int64)
     ring = [empty] * D  # spikes waiting for their synaptic delay
     hot = empty  # indices that are stepped every dt
@@ -175,6 +179,7 @@ def simulate(weights: Weights, inputs: dict, settings: SimSettings) -> FiringRat
             g[spk] = 0
             last[spk] = k + hold[spk // T]
             counts[spk] += 1
+            np.add.at(bins[:, min(int(k * dt // BIN_MS), n_bins - 1)], spk // T, 1)
 
         # 4. hot set = neurons whose bound still reaches threshold
         #    (is_hot + stamp give O(n) de-duplication; sorting here dominated runtime)
@@ -195,5 +200,6 @@ def simulate(weights: Weights, inputs: dict, settings: SimSettings) -> FiringRat
     rate = counts.reshape(N, T).astype(np.float64) / (settings.sim_ms / 1000.0)
     # repo utils.py:60-66 get_rate: mean and np.std (ddof=0) across trials
     return FiringRates(
-        mean_hz=rate.mean(axis=1), std_hz=rate.std(axis=1), trial_hz=rate.astype(np.float32)
+        mean_hz=rate.mean(axis=1), std_hz=rate.std(axis=1), trial_hz=rate.astype(np.float32),
+        bin_counts=bins,
     )

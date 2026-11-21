@@ -399,3 +399,40 @@ def test_answer_failure_does_not_break_talk(stub, lab):
 
 def test_talk_without_lab_has_no_answer(client):
     assert client.post("/api/talk", json={"message": "hungry"}).json()["answer"] is None
+
+
+def test_internal_error_has_activity_null(stub, lab):
+    stub.boom = True
+    c = TestClient(api.create_app(stub, lab))
+    for r in (c.post("/api/talk", json={"message": "x"}),
+              c.post("/api/stimulate", json={"channels": [{"id": "sugar", "intensity": "low"}]})):
+        assert r.json()["error"] == "internal error" and r.json()["activity"] is None
+
+
+def test_activity_passes_through_talk_and_stimulate(stub, lab, monkeypatch):
+    act = {"n_active": 3}
+    talk, stim = stub.talk, stub.stimulate
+    monkeypatch.setattr(stub, "talk", lambda m: {**talk(m), "activity": act})
+    monkeypatch.setattr(stub, "stimulate", lambda ch: {**stim(ch), "activity": act})
+    c = TestClient(api.create_app(stub, lab))
+    assert c.post("/api/talk", json={"message": "x"}).json()["activity"] == act
+    assert c.post("/api/stimulate", json={"channels": [{"id": "sugar", "intensity": "low"}]}).json()["activity"] == act
+
+
+def test_brain_map_404_message(monkeypatch, tmp_path, lclient):
+    monkeypatch.setattr(api, "ANNOTATIONS_TSV", tmp_path / "missing.tsv")
+    monkeypatch.setattr(api, "BRAIN_MAP_BIN", tmp_path / "brain_map.bin")
+    r = lclient.get("/api/brain-map")
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Run scripts/build_brain_map.py after downloading the FlyWire annotations"
+
+
+def test_brain_map_serves_bytes(monkeypatch, tmp_path, lclient):
+    from test_brain_map import _write_inputs
+    tsv, idx = _write_inputs(tmp_path)
+    monkeypatch.setattr(api, "ANNOTATIONS_TSV", tsv)
+    monkeypatch.setattr(api, "NEURON_INDEX", idx)
+    monkeypatch.setattr(api, "BRAIN_MAP_BIN", tmp_path / "brain_map.bin")
+    r = lclient.get("/api/brain-map")
+    assert r.status_code == 200 and r.content[:8] == b"FLYMAP1\0"
+    assert r.headers["content-type"] == "application/octet-stream"

@@ -4,7 +4,7 @@ import time
 from collections import OrderedDict
 from typing import Callable, TypeVar
 
-from flybrain import brain, feelings, translator, words
+from flybrain import brain, brain_map, feelings, translator, words
 from flybrain.models import StimulusPlan
 from flybrain.readout import read
 from flybrain.stimulus import apply_floors, plan_to_inputs, settings_for
@@ -14,7 +14,7 @@ T = TypeVar("T")
 
 
 def _lean(rates):
-    return dataclasses.replace(rates, trial_hz=None)
+    return dataclasses.replace(rates, trial_hz=None, bin_counts=None)
 
 
 class FlyService:
@@ -81,7 +81,7 @@ class FlyService:
         return dataclasses.replace(plan, feeling_words=kept, words=words.pick_list(message) if can_teach else [])
 
     def _response(self, plan, reading=None, sim_info=None, citations=None, notes=None,
-                  error=None) -> dict:
+                  error=None, activity=None) -> dict:
         return {
             "translation": {
                 "channels": [{"id": c, "intensity": i} for c, i in plan.channels],
@@ -95,6 +95,7 @@ class FlyService:
             "citations": citations or [],
             "notes": notes or [],
             "error": error,
+            "activity": activity,  # brain map (flybrain.brain_map); None when nothing ran
         }
 
     def _run(self, plan: StimulusPlan) -> dict:
@@ -109,13 +110,13 @@ class FlyService:
         def simulate():
             start = time.perf_counter()
             ran = []
-            rates = self._rates(plan, ran)
-            comparison = self._rates(comparison_plan, ran) if comparison_plan else None
+            rates, act = self._rates(plan, ran)
+            comparison = self._rates(comparison_plan, ran)[0] if comparison_plan else None
             reading = read(rates, self.baseline, self.config, self.weights, comparison)
-            return reading, time.perf_counter() - start, settings_for(plan, self.config, self.settings), ran
+            return reading, time.perf_counter() - start, settings_for(plan, self.config, self.settings), ran, act
 
         try:
-            reading, wall, used, ran = self.run_exclusive(simulate)
+            reading, wall, used, ran, act = self.run_exclusive(simulate)
         except Exception as e:  # incl. SimulationTimeout
             return self._response(plan, error=f"simulation failed: {e}")
 
@@ -135,24 +136,26 @@ class FlyService:
                       "wall_s": round(wall, 2), "cached": not ran},
             citations=list(dict.fromkeys(citations)),
             notes=notes,
+            activity=act,
         )
 
     def _rates(self, plan, ran: list):
-        """Cached or simulated rates for a plan. Caller holds _sim_lock."""
+        """Cached or simulated (rates, brain-map activity) for a plan. Caller holds _sim_lock.
+        The cache keeps lean rates and the compact activity, never the full per-bin counts."""
         key = tuple(sorted(plan.channels))
         if key in self._cache:
             self._cache.move_to_end(key)
             return self._cache[key]
         settings = settings_for(plan, self.config, self.settings)
-        rates = self._simulate(self.weights, plan_to_inputs(plan, self.config, self.weights.index_of),
-                               settings)
+        inputs = plan_to_inputs(plan, self.config, self.weights.index_of)
+        rates = self._simulate(self.weights, inputs, settings)
         ran.append(key)
-        rates = _lean(rates)
-        self._cache_put(key, rates)
-        return rates
+        entry = (_lean(rates), brain_map.activity(rates, self.baseline, inputs, settings.sim_ms, settings.trials))
+        self._cache_put(key, entry)
+        return entry
 
-    def _cache_put(self, key, rates) -> None:
-        self._cache[key] = rates
+    def _cache_put(self, key, entry) -> None:
+        self._cache[key] = entry
         self._cache.move_to_end(key)
         while len(self._cache) > CACHE_SIZE:
             self._cache.popitem(last=False)

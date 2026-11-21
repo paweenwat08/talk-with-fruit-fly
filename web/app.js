@@ -160,13 +160,16 @@ const BEHAVIOR_WORDS = {
   escape: { up: "It gets ready to fly away." },
 };
 
-// `heard`: the plan sent the hearing channel, so a still fly still got the message
-function plainSummary(behaviors, heard) {
+// `heard`: the plan sent the hearing channel, so a still fly still got the message.
+// `bitter`: bitter was sent. Bitter taste has no movement of its own (it only holds back
+// feeding), so a still fly that tasted bitter is said not to like it rather than "no reaction".
+function plainSummary(behaviors, heard, bitter) {
   const box = el("div", "plain-summary");
   const active = (behaviors || []).filter((b) => b.state !== "none");
   const lines = active.map((b) => t((BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
     (b.state === "up" ? "{b} switched on." : "{b} was held back."), { b: t(b.label) }));
-  const none = heard ? "The fly heard you, but didn't move." : "No visible reaction.";
+  const none = bitter ? "It doesn't like that: bitter holds back eating, but there's no movement to see."
+    : heard ? "The fly heard you, but didn't move." : "No visible reaction.";
   box.append(el("p", null, lines.length ? lines.join(" ") : t(none)));
   return box;
 }
@@ -402,8 +405,8 @@ function fmtSigned(x) {
 function memoryLines(memories) {
   const box = el("div", "memories");
   for (const m of memories) {
-    box.append(el("p", "memory-line",
-      "Remembers '" + m.word + "' → " + m.valence + " (PI " + fmtSigned(m.pi_vs_air) + ") — Lab memory-centre model"));
+    box.append(el("p", "memory-line", t("Remembers '{w}' → {v} (PI {pi}) — Lab memory-centre model",
+      { w: m.word, v: t(m.valence), pi: fmtSigned(m.pi_vs_air) })));
   }
   return box;
 }
@@ -435,6 +438,15 @@ function answerBlock(a) {
 // response: the JSON from /api/talk or /api/stimulate.
 function renderCard(response, card) {
   card = renderBody(response, card);
+  const activity = response && !response.error && response.activity;
+  if (activity && !window.brainMapUnavailable && typeof window.openBrainMap === "function") {
+    const btn = el("button", "ghost map-btn", t("See the brain 🧠"));
+    btn.type = "button";
+    btn.addEventListener("click", () => window.openBrainMap(activity, btn));
+    const summary = card.querySelector(":scope > .plain-summary");
+    if (summary) summary.after(btn);
+    else card.append(btn);
+  }
   const answer = response && !response.error && response.answer;
   if (answer && answer.winner) {
     const panel = card.querySelector(":scope > .specimen");
@@ -500,7 +512,8 @@ function renderBody(response, card) {
   }
 
   applyBehaviors(fly, res.reading.behaviors || []);
-  card.append(plainSummary(res.reading.behaviors, (translation.channels || []).some((c) => c.id === "hearing")));
+  const sent = (translation.channels || []).map((c) => c.id);
+  card.append(plainSummary(res.reading.behaviors, sent.includes("hearing"), sent.includes("bitter")));
   card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
     for (const n of res.notes) card.append(el("p", "note", t(n)));
