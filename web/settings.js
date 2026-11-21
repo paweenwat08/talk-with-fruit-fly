@@ -9,17 +9,17 @@
   if (!opener) return;
 
   const TRANSLATORS = [
-    ["auto", "Auto", "Picks for you: Claude if a key is set, else Ollama, else a local AI app, else the online API, else keywords."],
-    ["ollama", "Ollama", "Ollama (local). Free and private: a model running on this computer with Ollama."],
-    ["local", "Local app", "Local AI app. Free and private: a model loaded in LM Studio, Jan or llama.cpp on this computer. No key needed."],
-    ["openai", "Online API", "Online API (OpenAI-compatible): OpenAI, Groq, OpenRouter and others. Needs a base URL, model and key."],
-    ["claude", "Claude", "Anthropic's Claude: needs an API key."],
-    ["keyword", "Keywords", "Free and instant: matches English and Thai word lists. No AI."],
+    ["auto", t("Auto"), t("Picks for you: Claude if a key is set, else Ollama, else a local AI app, else the online API, else keywords.")],
+    ["ollama", t("Ollama"), t("Ollama (local). Free and private: a model running on this computer with Ollama.")],
+    ["local", t("Local app"), t("Local AI app. Free and private: a model loaded in LM Studio, Jan or llama.cpp on this computer. No key needed.")],
+    ["openai", t("Online API"), t("Online API (OpenAI-compatible): OpenAI, Groq, OpenRouter and others. Needs a base URL, model and key.")],
+    ["claude", t("Claude"), t("Anthropic's Claude: needs an API key.")],
+    ["keyword", t("Keywords"), t("Free and instant: matches English and Thai word lists. No AI.")],
   ];
-  const KEY_HELP = "Saved only on this computer (.env.flybrain.json, not uploaded).";
+  const KEY_HELP = t("Saved only on this computer (.env.flybrain.json, not uploaded).");
   const FIELDS = ["translator", "ollama_host", "ollama_model", "local_base_url", "local_model",
     "openai_base_url", "openai_model", "openai_api_key", "anthropic_api_key"];
-  const LOCAL_MISSING = "No local AI app found — open LM Studio or Jan, load a model and start its local server, then refresh";
+  const LOCAL_MISSING = t("No local AI app found — open LM Studio or Jan, load a model and start its local server, then refresh");
 
   const SVG = (paths) => '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + paths + "</svg>";
   const X = SVG(ICON_PATHS.x);              // icons.js, loaded before this file
@@ -33,18 +33,18 @@
 
   function keyBlock(field, label) {
     return '<div class="field" data-key="' + field + '">' +
-      '<label for="s-' + field + '">' + label + "</label>" +
+      '<label for="s-' + field + '">' + t(label) + "</label>" +
       '<input id="s-' + field + '" name="' + field + '" type="password" autocomplete="off" spellcheck="false" ' +
       'maxlength="300" aria-describedby="s-' + field + '-help s-' + field + '-err">' +
-      '<p class="key-saved" hidden><strong>Key saved ✓</strong>' +
-      '<button type="button" class="ghost danger remove-key" data-field="' + field + '">Remove key</button></p>' +
-      '<p class="key-env helper" hidden>A key is set in the environment.</p>' +
+      '<p class="key-saved" hidden><strong>' + t("Key saved ✓") + '</strong>' +
+      '<button type="button" class="ghost danger remove-key" data-field="' + field + '">' + t("Remove key") + '</button></p>' +
+      '<p class="key-env helper" hidden>' + t("A key is set in the environment.") + '</p>' +
       '<p class="helper" id="s-' + field + '-help">' + KEY_HELP + "</p>" +
       '<p class="field-error" id="s-' + field + '-err"></p></div>';
   }
 
   function textField(field, label, type, extra) {
-    return '<div class="field"><label for="s-' + field + '">' + label + "</label>" +
+    return '<div class="field"><label for="s-' + field + '">' + t(label) + "</label>" +
       '<input id="s-' + field + '" name="' + field + '" type="' + type + '" maxlength="300" autocomplete="off" ' +
       'spellcheck="false" aria-describedby="s-' + field + '-err"' + (extra || "") + ">" +
       '<p class="field-error" id="s-' + field + '-err"></p></div>';
@@ -61,31 +61,31 @@
   drawer.setAttribute("aria-modal", "true");
   drawer.setAttribute("aria-labelledby", "settings-title");
   drawer.innerHTML =
-    '<div class="drawer-head"><h2 id="settings-title">Settings</h2>' +
-    '<button type="button" class="icon-btn" id="settings-close" aria-label="Close settings">' + X + "</button></div>" +
+    '<div class="drawer-head"><h2 id="settings-title">' + t("Settings") + '</h2>' +
+    '<button type="button" class="icon-btn" id="settings-close" aria-label="' + t("Close settings") + '">' + X + "</button></div>" +
     '<form id="settings-form" class="drawer-body" novalidate>' +
-    '<p class="active-line" aria-live="polite">Currently using: <strong id="settings-active">…</strong></p>' +
-    '<fieldset><legend>Translate with</legend><div class="seg">' + choices() + "</div>" +
+    '<p class="active-line" aria-live="polite">' + t("Currently using:") + ' <strong id="settings-active">…</strong></p>' +
+    '<fieldset><legend>' + t("Translate with") + '</legend><div class="seg">' + choices() + "</div>" +
     '<p class="choice-help" id="tr-help"></p></fieldset>' +
     '<p class="field-error" id="s-translator-err"></p>' +
-    '<section data-for="ollama" aria-labelledby="s-ollama-title"><h3 id="s-ollama-title">Ollama (local)</h3>' +
-    '<div class="field"><label for="s-ollama_model">Model</label><div class="field-row">' +
+    '<section data-for="ollama" aria-labelledby="s-ollama-title"><h3 id="s-ollama-title">' + t("Ollama (local)") + '</h3>' +
+    '<div class="field"><label for="s-ollama_model">' + t("Model") + '</label><div class="field-row">' +
     '<select id="s-ollama_model" name="ollama_model" aria-describedby="s-ollama-status s-ollama_model-err"></select>' +
-    '<button type="button" class="ghost" id="ollama-refresh">' + REFRESH + "Refresh</button></div>" +
+    '<button type="button" class="ghost" id="ollama-refresh">' + REFRESH + t("Refresh") + "</button></div>" +
     '<p class="helper" id="s-ollama-status" aria-live="polite"></p>' +
     '<p class="field-error" id="s-ollama_model-err"></p></div>' +
-    '<details class="advanced"><summary>Advanced</summary>' +
+    '<details class="advanced"><summary>' + t("Advanced") + '</summary>' +
     textField("ollama_host", "Ollama host", "url", ' placeholder="http://127.0.0.1:11434"') + "</details></section>" +
-    '<section data-for="local" aria-labelledby="s-local-title"><h3 id="s-local-title">Local AI app</h3>' +
-    '<p class="helper">In LM Studio, Jan or llama.cpp: load a model and start its local server.</p>' +
-    '<div class="preset-row" id="local-presets" role="group" aria-label="Fill in the address for"></div>' +
-    textField("local_base_url", "App address", "url", ' placeholder="Found automatically"') +
-    '<div class="field"><label for="s-local_model">Model</label><div class="field-row">' +
+    '<section data-for="local" aria-labelledby="s-local-title"><h3 id="s-local-title">' + t("Local AI app") + '</h3>' +
+    '<p class="helper">' + t("In LM Studio, Jan or llama.cpp: load a model and start its local server.") + '</p>' +
+    '<div class="preset-row" id="local-presets" role="group" aria-label="' + t("Fill in the address for") + '"></div>' +
+    textField("local_base_url", "App address", "url", ' placeholder="' + t("Found automatically") + '"') +
+    '<div class="field"><label for="s-local_model">' + t("Model") + '</label><div class="field-row">' +
     '<select id="s-local_model" name="local_model" aria-describedby="s-local-status s-local_model-err"></select>' +
-    '<button type="button" class="ghost" id="local-refresh">' + REFRESH + "Refresh</button></div>" +
+    '<button type="button" class="ghost" id="local-refresh">' + REFRESH + t("Refresh") + "</button></div>" +
     '<p class="helper" id="s-local-status" aria-live="polite"></p>' +
     '<p class="field-error" id="s-local_model-err"></p></div></section>' +
-    '<section data-for="openai" aria-labelledby="s-openai-title"><h3 id="s-openai-title">Online API (OpenAI-compatible)</h3>' +
+    '<section data-for="openai" aria-labelledby="s-openai-title"><h3 id="s-openai-title">' + t("Online API (OpenAI-compatible)") + '</h3>' +
     textField("openai_base_url", "Base URL", "url", ' placeholder="https://api.openai.com/v1"') +
     textField("openai_model", "Model", "text") +
     keyBlock("openai_api_key", "API key") + "</section>" +
@@ -95,8 +95,8 @@
     "</form>" +
     '<div class="drawer-foot">' +
     '<p class="settings-status" id="settings-status" role="status" aria-live="polite"></p>' +
-    '<button type="button" class="ghost" id="settings-test">Test translator</button>' +
-    '<button type="submit" class="send" id="settings-save" form="settings-form">Save</button></div>';
+    '<button type="button" class="ghost" id="settings-test">' + t("Test translator") + '</button>' +
+    '<button type="submit" class="send" id="settings-save" form="settings-form">' + t("Save") + '</button></div>';
   document.body.append(backdrop, drawer);
 
   const $ = (sel) => drawer.querySelector(sel);
@@ -186,8 +186,8 @@
 
   // only the chosen translator's settings are shown
   function showFor(value) {
-    const t = TRANSLATORS.find((x) => x[0] === value);
-    $("#tr-help").textContent = t ? t[2] : "";
+    const tr = TRANSLATORS.find((x) => x[0] === value);
+    $("#tr-help").textContent = tr ? tr[2] : "";
     for (const sec of drawer.querySelectorAll("section[data-for]")) sec.hidden = sec.dataset.for !== value;
   }
 
@@ -203,7 +203,7 @@
   function render(v) {
     view = v;
     dirty.clear();
-    activeEl.textContent = v.active || "unknown";
+    activeEl.textContent = v.active || t("unknown");
     for (const r of drawer.querySelectorAll('input[name="translator"]')) r.checked = r.value === v.translator;
     showFor(v.translator);
     $("#s-ollama_host").value = v.ollama_host || "";
@@ -241,7 +241,7 @@
     for (const name of names) {
       const o = document.createElement("option");
       o.value = name;
-      o.textContent = name + (models.includes(name) || !models.length ? "" : " (not installed)");
+      o.textContent = models.includes(name) || !models.length ? name : t("{m} (not installed)", { m: name });
       modelSelect.append(o);
     }
     if (current) modelSelect.value = current;
@@ -253,14 +253,14 @@
     localSelect.replaceChildren();
     const first = document.createElement("option");
     first.value = "";
-    first.textContent = "First loaded model";
+    first.textContent = t("First loaded model");
     localSelect.append(first);
     const names = [...models];
     if (current && !names.includes(current)) names.unshift(current);
     for (const name of names) {
       const o = document.createElement("option");
       o.value = name;
-      o.textContent = name + (models.includes(name) || !models.length ? "" : " (not loaded)");
+      o.textContent = models.includes(name) || !models.length ? name : t("{m} (not loaded)", { m: name });
       localSelect.append(o);
     }
     localSelect.value = current || "";
@@ -269,14 +269,14 @@
   // ---------- network ----------
 
   async function load() {
-    setStatus("Loading…");
+    setStatus(t("Loading…"));
     try {
       const r = await fetch("/api/settings");
       if (!r.ok) throw new Error("HTTP " + r.status);
       render(await r.json());
       setStatus("");
     } catch (e) {
-      setStatus("Could not load settings.", true);
+      setStatus(t("Could not load settings."), true);
     }
     refreshModels();
     refreshLocal();
@@ -287,22 +287,22 @@
     const typed = $("#s-local_base_url").value.trim();
     btn.disabled = true;
     btn.setAttribute("aria-busy", "true");
-    localStatus.textContent = "Looking for a local AI app…";
+    localStatus.textContent = t("Looking for a local AI app…");
     const current = dirty.has("local_model") ? localSelect.value : view && view.local_model;
     try {
       const r = await fetch("/api/settings/local-models" + (typed ? "?base_url=" + encodeURIComponent(typed) : ""));
       if (r.status === 422) {
         setLocalOptions([], current);
-        fieldError("local_base_url", "Must be an app on this computer (http://127.0.0.1:…)");
+        fieldError("local_base_url", t("Must be an app on this computer (http://127.0.0.1:…)"));
         localStatus.textContent = "";
         return;
       }
       const data = await r.json();
       setLocalOptions(data.reachable ? data.models : [], current);
       if (!data.reachable) localStatus.textContent = LOCAL_MISSING;
-      else if (!data.models.length) localStatus.textContent = "The app is running at " + data.base_url + " but has no model loaded.";
-      else localStatus.textContent = data.models.length + (data.models.length === 1 ? " model" : " models") +
-        " loaded at " + data.base_url + ".";
+      else if (!data.models.length) localStatus.textContent = t("The app is running at {u} but has no model loaded.", { u: data.base_url });
+      else localStatus.textContent = t(data.models.length === 1 ? "{n} model loaded at {u}." : "{n} models loaded at {u}.",
+        { n: data.models.length, u: data.base_url });
     } catch (e) {
       localStatus.textContent = LOCAL_MISSING;
     } finally {
@@ -315,22 +315,22 @@
     const btn = $("#ollama-refresh");
     btn.disabled = true;
     btn.setAttribute("aria-busy", "true");
-    ollamaStatus.textContent = "Looking for Ollama models…";
+    ollamaStatus.textContent = t("Looking for Ollama models…");
     const current = dirty.has("ollama_model") ? modelSelect.value : view && view.ollama_model;
     try {
       const r = await fetch("/api/settings/ollama-models");
       const data = await r.json();
       if (!data.reachable) {
         setModelOptions([], current);
-        ollamaStatus.textContent = "Ollama isn't running — start it, then refresh";
+        ollamaStatus.textContent = t("Ollama isn't running — start it, then refresh");
       } else {
         setModelOptions(data.models, current);
         ollamaStatus.textContent = data.models.length
-          ? data.models.length + (data.models.length === 1 ? " model" : " models") + " installed."
-          : "Ollama is running but has no models (ollama pull qwen3:8b).";
+          ? t(data.models.length === 1 ? "{n} model installed." : "{n} models installed.", { n: data.models.length })
+          : t("Ollama is running but has no models (ollama pull qwen3:8b).");
       }
     } catch (e) {
-      ollamaStatus.textContent = "Ollama isn't running — start it, then refresh";
+      ollamaStatus.textContent = t("Ollama isn't running — start it, then refresh");
     } finally {
       btn.disabled = false;
       btn.removeAttribute("aria-busy");
@@ -365,7 +365,7 @@
       const data = await r.json().catch(() => ({}));
       for (const d of data.detail || []) {
         const field = (d.loc || [])[1];
-        if (FIELDS.includes(field)) fieldError(field, String(d.msg || "Invalid value").replace(/^Value error, /, ""));
+        if (FIELDS.includes(field)) fieldError(field, String(d.msg || t("Invalid value")).replace(/^Value error, /, ""));
       }
       throw new Error("invalid");
     }
@@ -408,28 +408,28 @@
     let bad = false;
     for (const field of ["ollama_host", "local_base_url", "openai_base_url"]) {
       if (!validUrl($("#s-" + field).value.trim())) {
-        fieldError(field, "Must start with http:// or https://");
+        fieldError(field, t("Must start with http:// or https://"));
         if (field === "ollama_host") drawer.querySelector(".advanced").open = true;
         bad = true;
       }
     }
     if (bad) {
-      setStatus("Fix the highlighted fields.", true);
+      setStatus(t("Fix the highlighted fields."), true);
       drawer.querySelector('[aria-invalid="true"]').focus();
       return;
     }
     const body = collect();
     if (!Object.keys(body).length) {
-      setStatus("Nothing changed.");
+      setStatus(t("Nothing changed."));
       return;
     }
-    busy(saveBtn, true, "Saving…");
-    setStatus("Saving…");
+    busy(saveBtn, true, t("Saving…"));
+    setStatus(t("Saving…"));
     try {
       render(await postSettings(body));
-      setStatus("Saved. Now using " + view.active + ".");
+      setStatus(t("Saved. Now using {a}.", { a: view.active }));
     } catch (err) {
-      setStatus(err.message === "invalid" ? "Fix the highlighted fields." : "Could not save settings.", true);
+      setStatus(t(err.message === "invalid" ? "Fix the highlighted fields." : "Could not save settings."), true);
     } finally {
       busy(saveBtn, false);
     }
@@ -438,14 +438,14 @@
   drawer.addEventListener("click", async (e) => {
     const btn = e.target.closest(".remove-key");
     if (btn) {
-      busy(btn, true, "Removing…");
+      busy(btn, true, t("Removing…"));
       let removed = false;
       try {
         render(await postSettings({ [btn.dataset.field]: null }));
         removed = true;
-        setStatus("Key removed.");
+        setStatus(t("Key removed."));
       } catch (err) {
-        setStatus("Could not remove the key.", true);
+        setStatus(t("Could not remove the key."), true);
       } finally {
         busy(btn, false);
       }
@@ -470,16 +470,16 @@
     li.className = "chip chip-static";
     const ic = typeof channelIcon === "function" ? channelIcon(c.id) : null;
     if (ic) li.append(ic);
-    li.append(document.createTextNode(c.id + " · " + c.intensity));
+    li.append(document.createTextNode(t(c.id) + " · " + t(c.intensity)));
     return li;
   }
 
   testBtn.addEventListener("click", async () => {
-    busy(testBtn, true, "Testing…");
+    busy(testBtn, true, t("Testing…"));
     testResult.replaceChildren();
     const p = document.createElement("p");
     p.className = "small";
-    p.textContent = "Testing “here's some sugar water”…";
+    p.textContent = t("Testing “here's some sugar water”…");
     testResult.append(p);
     try {
       const r = await fetch("/api/settings/test", {
@@ -490,8 +490,8 @@
       testResult.replaceChildren();
       const head = document.createElement("p");
       head.className = "small";
-      head.textContent = "“here's some sugar water” → translated by " + (res.source || "?") +
-        " in " + Number(res.seconds).toFixed(2) + " s";
+      head.textContent = t("“here's some sugar water” → translated by {s} in {t} s",
+        { s: res.source || "?", t: Number(res.seconds).toFixed(2) });
       testResult.append(head);
       if (res.feelings && res.feelings.length) {
         testResult.append(feelingBars(res.feelings));
@@ -503,14 +503,14 @@
       } else {
         const none = document.createElement("p");
         none.className = "reason";
-        none.textContent = res.unmapped || "no sensory channel";
+        none.textContent = t(res.unmapped || "no sensory channel");
         testResult.append(none);
       }
     } catch (err) {
       testResult.replaceChildren();
       const fail = document.createElement("p");
       fail.className = "form-error";
-      fail.textContent = "The test failed (" + err.message + ").";
+      fail.textContent = t("The test failed ({e}).", { e: err.message });
       testResult.append(fail);
     } finally {
       busy(testBtn, false);

@@ -171,6 +171,32 @@ a { color: var(--accent); }
 }
 @media (max-width: 600px) { .how { grid-template-columns: 1fr; } }
 
+/* Lab: how to use it (collapsible) */
+.guide {
+  max-width: 760px; margin: 20px auto 0; text-align: left;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+}
+.guide > summary {
+  cursor: pointer; padding: 12px 16px; font-weight: 600; color: var(--ink);
+  min-height: 44px; display: flex; align-items: center;
+}
+.guide .guide-steps { grid-template-columns: 1fr; margin: 0; padding: 0 12px; }
+.guide .guide-steps li { border: 0; padding: 8px 4px; background: none; }
+.guide i { font-style: normal; font-weight: 600; color: var(--ink); }
+.guide-tip {
+  margin: 4px 16px 14px; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--accent-soft); color: var(--ink); font-size: 0.875rem;
+}
+
+/* EN | ไทย switch in the top bar */
+.lang-btn {
+  min-width: 44px; height: 44px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: var(--pill); background: var(--surface);
+  color: var(--ink); font: 600 0.8125rem var(--font-sans); cursor: pointer;
+  transition: border-color 150ms ease-out;
+}
+.lang-btn:hover { border-color: var(--border-strong); }
+
 /* welcome card: first thing in the chat */
 .card-welcome .welcome-body { padding: 16px 18px 18px; }
 .card-welcome h2 { margin: 0 0 4px; font-size: 1.25rem; letter-spacing: -0.01em; }
@@ -226,6 +252,7 @@ a { color: var(--accent); }
 .reason { color: var(--ink); font-style: italic; }
 .hint, .note { color: var(--muted); font-size: 0.875rem; }
 .note::before { content: "Note: "; font-weight: 600; }
+:lang(th) .note::before { content: "หมายเหตุ: "; }
 
 .card-thinking .status { color: var(--muted); display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
 .dots {

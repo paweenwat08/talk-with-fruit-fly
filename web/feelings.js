@@ -9,7 +9,7 @@ function feelingBars(list) {
   box.className = "feelings";
   const head = document.createElement("p");
   head.className = "feelings-label";
-  head.textContent = "Feelings in your words";
+  head.textContent = t("Feelings in your words");
   box.append(head);
   for (const f of list || []) {
     const pct = Math.max(0, Math.min(100, Number(f.percent) || 0));
@@ -17,7 +17,7 @@ function feelingBars(list) {
     row.className = "feeling" + (f.sends ? "" : " feeling-off");
     const name = document.createElement("span");
     name.className = "feeling-name";
-    name.textContent = f.label || f.id;
+    name.textContent = t(f.label || f.id);
     const bar = document.createElement("span");
     bar.className = "feeling-bar";
     bar.setAttribute("aria-hidden", "true");
@@ -29,7 +29,7 @@ function feelingBars(list) {
     num.textContent = pct + "%";
     const sends = document.createElement("p");
     sends.className = "feeling-sends";
-    sends.textContent = "→ " + (f.sends || "the fly can't feel this yet");
+    sends.textContent = "→ " + (tSends(f.sends) || t("the fly can't feel this yet"));
     row.append(name, bar, num, sends);
     box.append(row);
   }

@@ -9,8 +9,8 @@ const POLL_MS = 1000;
 const POLL_RETRIES = 3; // transient poll failures tolerated before giving up
 const ODOR_DEBOUNCE_MS = 300;
 const SVG_NS = "http://www.w3.org/2000/svg";
-const SPELLING_TIP = "The fly smells each word as a fixed odor; spelling means nothing to it.";
-const EXPECTED_TIP = "the average over the flies' choice probabilities";
+const SPELLING_TIP = t("The fly smells each word as a fixed odor; spelling means nothing to it.");
+const EXPECTED_TIP = t("the average over the flies' choice probabilities");
 
 const PRESETS = [
   { id: "naive", label: "Naive control",
@@ -94,7 +94,7 @@ async function errorText(r) {
     return detail.map((d) => (d && typeof d.msg === "string" ? d.msg : typeof d === "string" ? d : JSON.stringify(d))
       .replace(/^Value error, /, "")).join("; ");
   }
-  return "server error (HTTP " + r.status + ")";
+  return t("server error (HTTP {s})", { s: r.status });
 }
 
 // ---------- step ① ----------
@@ -118,7 +118,7 @@ function renderPresets() {
     if (p.id === "appetitive") input.checked = true;
     input.addEventListener("change", updatePresetOptions);
     const body = el("span", "preset-body");
-    body.append(el("strong", null, p.label), el("span", "preset-text", p.text));
+    body.append(el("strong", null, t(p.label)), el("span", "preset-text", t(p.text)));
     label.append(input, body);
     presetList.append(label);
   }
@@ -132,9 +132,9 @@ function updatePresetOptions() {
   $("pairings-field").hidden = preset === "naive";
   $("extinction-field").hidden = !(preset === "extinction" || custom);
   $("extinction").min = custom ? "0" : "1";
-  $("cs-plus-role").textContent = preset === "naive" ? "(tested only)" : "(paired with the teaching signal)";
-  $("cs-minus-role").textContent = custom ? "(optional; blank tests against air)"
-    : preset === "naive" ? "(tested only)" : "(presented alone)";
+  $("cs-plus-role").textContent = t(preset === "naive" ? "(tested only)" : "(paired with the teaching signal)");
+  $("cs-minus-role").textContent = t(custom ? "(optional; blank tests against air)"
+    : preset === "naive" ? "(tested only)" : "(presented alone)");
   wordsError.textContent = "";
 }
 
@@ -145,11 +145,11 @@ function renderOdor(id) {
   box.replaceChildren();
   const o = odor[id];
   if (o === "invalid") {
-    box.append(el("span", "form-error", "Not a valid word (1–30 characters, not only punctuation)."));
+    box.append(el("span", "form-error", t("Not a valid word (1–30 characters, not only punctuation).")));
   } else if (o === "error") {
-    box.append(el("span", "form-error", "Could not look up this word's odor."));
+    box.append(el("span", "form-error", t("Could not look up this word's odor.")));
   } else if (o && o.glomeruli) {
-    box.append(el("span", "odor-label", "Odor: glomeruli"));
+    box.append(el("span", "odor-label", t("Odor: glomeruli")));
     const list = el("ul", "chip-list");
     const other = odor[id === "cs-plus" ? "cs-minus" : "cs-plus"];
     const otherSet = new Set(other && other.glomeruli ? other.glomeruli : []);
@@ -169,11 +169,11 @@ function updateOverlap() {
   renderOdor("cs-minus");
   const shared = a && b && a.glomeruli && b.glomeruli ? a.glomeruli.filter((g) => b.glomeruli.includes(g)) : [];
   if (a && b && a.word && a.word === b.word) {
-    overlapWarning.textContent = "CS+ and CS− are the same word; pick two different words.";
+    overlapWarning.textContent = t("CS+ and CS− are the same word; pick two different words.");
     overlapWarning.hidden = false;
   } else if (shared.length) {
-    withAlert(overlapWarning, "The two words share " + (shared.length === 1 ? "glomerulus " : "glomeruli ") +
-      shared.join(", ") + ", so they smell partly alike to the fly and are harder to tell apart.");
+    withAlert(overlapWarning, t("The two words share {g} {list}, so they smell partly alike to the fly and are harder to tell apart.",
+      { g: shared.length === 1 ? "glomerulus" : "glomeruli", list: shared.join(", ") }));
     overlapWarning.hidden = false;
   } else {
     overlapWarning.textContent = "";
@@ -221,15 +221,15 @@ function scheduleOdor(input) {
 function buildRequest() {
   const preset = currentPreset();
   const plus = normalizeWord(csPlus.value);
-  if (plus === null) return "Type a valid CS+ word (1–30 characters).";
+  if (plus === null) return t("Type a valid CS+ word (1–30 characters).");
   let minus = null;
   if (csMinus.value.trim()) {
     minus = normalizeWord(csMinus.value);
-    if (minus === null) return "Type a valid CS− word (1–30 characters), or leave it blank.";
+    if (minus === null) return t("Type a valid CS− word (1–30 characters), or leave it blank.");
   } else if (preset !== "custom") {
-    return "This experiment compares two words: type a CS− word.";
+    return t("This experiment compares two words: type a CS− word.");
   }
-  if (minus !== null && minus === plus) return "Pick two different words.";
+  if (minus !== null && minus === plus) return t("Pick two different words.");
   const body = { preset, cs_plus: plus, fly: currentFly() };
   if (minus !== null) body.cs_minus = minus;
   if (preset === "custom") {
@@ -242,7 +242,7 @@ function buildRequest() {
   for (const [name, lo] of counts) {
     const v = Number($(name).value);
     if (!Number.isInteger(v) || v < lo || v > 12) {
-      return (name === "pairings" ? "Pairings" : "Extinction trials") + " must be a whole number from " + lo + " to 12.";
+      return t("{f} must be a whole number from {lo} to 12.", { f: t(name === "pairings" ? "Pairings" : "Extinction trials"), lo });
     }
     body[name] = v;
   }
@@ -252,13 +252,15 @@ function buildRequest() {
 function describe(body) {
   const preset = PRESETS.find((p) => p.id === body.preset);
   const signal = body.signal || PRESET_SIGNAL[body.preset];
-  const parts = [preset ? preset.label : body.preset,
-    "'" + body.cs_plus + "' (CS+) vs " + (body.cs_minus ? "'" + body.cs_minus + "' (CS−)" : "air")];
-  if (body.pairings) parts.push(body.pairings + " pairings with " + (signal === "punishment" ? "punishment" : "reward"));
-  if (body.extinction !== undefined && body.preset !== "appetitive" && body.preset !== "aversive") {
-    parts.push(body.extinction + " extinction trials");
+  const parts = [preset ? t(preset.label) : body.preset,
+    "'" + body.cs_plus + "' (CS+) vs " + (body.cs_minus ? "'" + body.cs_minus + "' (CS−)" : t("air"))];
+  if (body.pairings) {
+    parts.push(t(signal === "punishment" ? "{n} pairings with punishment" : "{n} pairings with reward", { n: body.pairings }));
   }
-  parts.push(body.fly === "memory" ? "this fly's memory" : "fresh fly");
+  if (body.extinction !== undefined && body.preset !== "appetitive" && body.preset !== "aversive") {
+    parts.push(t("{n} extinction trials", { n: body.extinction }));
+  }
+  parts.push(t(body.fly === "memory" ? "this fly's memory" : "fresh fly"));
   return parts.join(" · ");
 }
 
@@ -295,27 +297,25 @@ function expectedTrials(body) {
   return n * (body.cs_minus ? 2 : 1) + m + (body.cs_minus ? 3 : 2);
 }
 
-function trialItem(t) {
-  const li = el("li", "trial trial-" + t.kind);
-  li.append(el("span", "trial-i", (Number(t.i) || 0) + 1));
+function trialItem(tr) {
+  const li = el("li", "trial trial-" + tr.kind);
+  li.append(el("span", "trial-i", (Number(tr.i) || 0) + 1));
   let text;
-  if (t.kind === "pair") {
+  if (tr.kind === "pair") {
     // the signal is an icon: lightning for punishment, sweet for reward
-    const span = el("span", "trial-text", t.word + " + ");
-    span.append(icon(t.signal === "punishment" ? "zap" : "candy", t.signal === "punishment" ? "punishment" : "reward"));
+    const span = el("span", "trial-text", tr.word + " + ");
+    span.append(icon(tr.signal === "punishment" ? "zap" : "candy", t(tr.signal === "punishment" ? "punishment" : "reward")));
     li.append(span);
-  } else if (t.kind === "extinction") text = t.word + " alone";
-  else if (t.kind === "test") text = "test " + (t.word == null ? "air" : t.word);
-  else text = t.word;
-  if (t.kind !== "pair") li.append(el("span", "trial-text", text));
-  li.title = t.kind === "pair" ? "CS+ with " + (t.signal || "teaching signal")
-    : t.kind === "cs_minus" ? "CS− alone"
-    : t.kind === "extinction" ? "extinction: CS+ alone"
-    : "T-maze arm";
-  if (t.flag) {
+  } else if (tr.kind === "extinction") text = t("{w} alone", { w: tr.word });
+  else if (tr.kind === "test") text = t("test {w}", { w: tr.word == null ? t("air") : tr.word });
+  else text = tr.word;
+  if (tr.kind !== "pair") li.append(el("span", "trial-text", text));
+  li.title = tr.kind === "pair" ? t("CS+ with {s}", { s: t(tr.signal || "teaching signal") })
+    : t(tr.kind === "cs_minus" ? "CS− alone" : tr.kind === "extinction" ? "extinction: CS+ alone" : "T-maze arm");
+  if (tr.flag) {
     const flag = el("span", "trial-flag");
     flag.append(icon("alert"));
-    const why = t.flag === "weak_dopamine" ? "weak dopamine: this pairing taught little" : String(t.flag);
+    const why = tr.flag === "weak_dopamine" ? t("weak dopamine: this pairing taught little") : String(tr.flag);
     flag.title = why;
     flag.setAttribute("aria-label", why);
     li.append(flag);
@@ -360,7 +360,7 @@ function stemSlot(i, n) {
 // Draws the maze with A (CS+) on the right arm; returns the dots' running animations.
 function drawTmaze(result) {
   const aName = result.a;
-  const bName = result.b == null ? "air" : result.b;
+  const bName = result.b == null ? t("air") : result.b;
   const choices = Array.isArray(result.choices) ? result.choices : [];
   const n = (Number(result.n_a) || 0) + (Number(result.n_b) || 0) || choices.length;
   tmaze.replaceChildren();
@@ -399,6 +399,16 @@ function drawTmaze(result) {
   return anims;
 }
 
+// the server's one-line reading of the result, rebuilt here so it follows the page language
+// (same rule as flybrain/protocol.py _interpretation)
+function interpretation(result) {
+  if (LANG !== "th") return result.interpretation || "";
+  const pi = Number(result.pi) || 0;
+  const vars = { a: result.a, o: result.b == null ? t("air") : "'" + result.b + "'", pi: (pi < 0 ? "-" : "+") + Math.abs(pi).toFixed(2) };
+  if (Math.abs(pi) <= (Number(result.se) || 0)) return t("Flies showed no clear preference between '{a}' and {o} (PI {pi})", vars);
+  return t(pi > 0 ? "Flies approached '{a}' over {o} (PI {pi})" : "Flies avoided '{a}' over {o} (PI {pi})", vars);
+}
+
 let resultSeq = 0; // bumps on every run, so a late fill from an earlier run is dropped
 
 function renderResult(job, body) {
@@ -411,37 +421,37 @@ function renderResult(job, body) {
 
   const n = (Number(result.n_a) || 0) + (Number(result.n_b) || 0);
   const fill = () => {
-    $("result-headline").textContent = (Number(result.n_a) || 0) + " of " + n + " flies chose '" + result.a +
-      "' · PI " + fmtSigned(result.pi) + " ± " + (Number(result.se) || 0).toFixed(2);
+    $("result-headline").textContent = t("{a} of {n} flies chose '{w}' · PI {pi} ± {se}",
+      { a: Number(result.n_a) || 0, n, w: result.a, pi: fmtSigned(result.pi), se: (Number(result.se) || 0).toFixed(2) });
     const exp = $("result-expected");
     exp.replaceChildren();
-    const term = el("abbr", null, "expected PI");
+    const term = el("abbr", null, t("expected PI"));
     term.title = EXPECTED_TIP;
     exp.append(term, document.createTextNode(" " + fmtSigned(result.expected_pi)));
-    $("result-interpretation").textContent = result.interpretation || "";
+    $("result-interpretation").textContent = interpretation(result);
     if (result.b != null && result.pi_vs_air != null) {
-      $("result-air").textContent = "'" + result.a + "' vs air: PI " + fmtSigned(result.pi_vs_air) +
-        " (expected " + fmtSigned(result.expected_pi_vs_air) + ")";
+      $("result-air").textContent = t("'{w}' vs air: PI {pi} (expected {e})",
+        { w: result.a, pi: fmtSigned(result.pi_vs_air), e: fmtSigned(result.expected_pi_vs_air) });
     }
     const flags = Array.isArray(result.flags) ? result.flags : [];
     const flagBox = $("result-flags");
     flagBox.hidden = flags.length === 0;
     if (flags.length) {
-      withAlert(flagBox, "Weak teaching signal on trial " + flags.map((i) => (Number(i) || 0) + 1).join(", ") +
-        ": those pairings taught little.");
+      withAlert(flagBox, t("Weak teaching signal on trial {t}: those pairings taught little.",
+        { t: flags.map((i) => (Number(i) || 0) + 1).join(", ") }));
     } else {
       flagBox.textContent = "";
     }
     const saved = $("result-saved");
     if (job.vault_note) {
       const name = String(job.vault_note).split(/[\\/]/).pop();
-      const li = el("li", null, "Saved to vault: " + name);
+      const li = el("li", null, t("Saved to vault: {n}", { n: name }));
       li.title = String(job.vault_note);
       saved.append(li);
       const taught = result.params ? Number(result.params.n) > 0 : body.preset !== "naive";
-      saved.append(el("li", null, taught ? "Memory updated: '" + result.a + "'" : "Memory unchanged (no training)"));
+      saved.append(el("li", null, taught ? t("Memory updated: '{w}'", { w: result.a }) : t("Memory unchanged (no training)")));
     } else if (body.fly === "fresh") {
-      saved.append(el("li", null, "Fresh fly: nothing saved to the vault."));
+      saved.append(el("li", null, t("Fresh fly: nothing saved to the vault.")));
     }
   };
   // the PI follows the dots; the timeout covers a paused animation clock (background tab)
@@ -460,7 +470,7 @@ function setBusy(on) {
 
 async function runExperiment() {
   if (busy) {
-    runStatus.textContent = "An experiment is already running.";
+    runStatus.textContent = t("An experiment is already running.");
     return;
   }
   const body = buildRequest();
@@ -475,7 +485,7 @@ async function runExperiment() {
     trialsWrap.hidden = true;
     resultBox.hidden = true;
     runStatus.className = "run-status";
-    runStatus.textContent = "Starting…";
+    runStatus.textContent = t("Starting…");
     let r;
     try {
       r = await fetch("/api/lab/run", {
@@ -484,11 +494,11 @@ async function runExperiment() {
         body: JSON.stringify(body),
       });
     } catch (e) {
-      fail("Could not reach the server.");
+      fail(t("Could not reach the server."));
       return;
     }
     if (!r.ok) {
-      fail("The server rejected the experiment: " + (await errorText(r)));
+      fail(t("The server rejected the experiment: {e}", { e: await errorText(r) }));
       return;
     }
     const { job_id: jobId } = await r.json();
@@ -500,7 +510,7 @@ async function runExperiment() {
       try {
         jr = await fetch("/api/lab/jobs/" + encodeURIComponent(jobId));
         if (jr.status === 404) {
-          fail("The server lost this experiment (was it restarted?). Memory is unchanged.");
+          fail(t("The server lost this experiment (was it restarted?). Memory is unchanged."));
           return;
         }
         if (!jr.ok) throw new Error(await errorText(jr));
@@ -511,26 +521,26 @@ async function runExperiment() {
           await sleep(POLL_MS);
           continue;
         }
-        fail((jr ? "Could not read the experiment: " + e.message : "Lost contact with the server.") +
-          " The run may still complete — check the memory panel.");
+        fail((jr ? t("Could not read the experiment: {e}", { e: e.message }) : t("Lost contact with the server.")) +
+          t(" The run may still complete — check the memory panel."));
         return;
       }
       renderTrials(job.trials || []);
       if (job.state === "done" || job.state === "failed") break;
       if (job.state !== "queued" && job.state !== "running") {
-        fail("Unexpected job state: " + String(job.state));
+        fail(t("Unexpected job state: {s}", { s: String(job.state) }));
         return;
       }
       runStatus.textContent = job.state === "queued"
-        ? "Waiting for the brain (another simulation is running)…"
-        : "Running trial " + Math.min(total, (job.trials || []).length + 1) + " of " + total + "…";
+        ? t("Waiting for the brain (another simulation is running)…")
+        : t("Running trial {i} of {n}…", { i: Math.min(total, (job.trials || []).length + 1), n: total });
       await sleep(POLL_MS);
     }
     if (job.state === "failed") {
-      fail("The experiment failed: " + (job.error || "unknown error") + ". Memory is unchanged.");
+      fail(t("The experiment failed: {e}. Memory is unchanged.", { e: job.error || t("unknown error") }));
       return;
     }
-    runStatus.textContent = "Done: " + (job.trials || []).length + " trials.";
+    runStatus.textContent = t("Done: {n} trials.", { n: (job.trials || []).length });
     renderResult(job, body);
     if (body.fly === "memory") loadMemory();
   } finally {
@@ -554,19 +564,19 @@ async function loadMemory() {
     if (!r.ok) throw new Error(await errorText(r));
     data = await r.json();
   } catch (e) {
-    list.replaceChildren(el("li", "form-error", "Could not load the fly's memory."));
+    list.replaceChildren(el("li", "form-error", t("Could not load the fly's memory.")));
     return;
   }
   list.replaceChildren();
   const words = data.words || [];
-  if (!words.length) list.append(el("li", "small", "No words learned yet."));
+  if (!words.length) list.append(el("li", "small", t("No words learned yet.")));
   for (const w of words) {
     const li = el("li", "memory-word");
     const head = el("div", "memory-head");
-    head.append(el("strong", null, w.word), el("span", "tag tag-" + w.valence, w.valence));
+    head.append(el("strong", null, w.word), el("span", "tag tag-" + w.valence, t(w.valence)));
     li.append(head);
     li.append(el("div", "mono small",
-      "PI vs air " + fmtSigned(w.pi_vs_air) + " · scale " + (Number(w.memory_scale) || 0).toFixed(2)));
+      t("PI vs air {pi} · scale {s}", { pi: fmtSigned(w.pi_vs_air), s: (Number(w.memory_scale) || 0).toFixed(2) })));
     if (w.glomeruli && w.glomeruli.length) li.append(el("div", "mono small", w.glomeruli.join(" · ")));
     list.append(li);
   }
@@ -576,23 +586,23 @@ async function loadMemory() {
 
 async function resetFly() {
   if (busy) return;
-  if (!window.confirm("Reset the fly? Its learned words move to the vault's Archive folder and it starts with an empty memory.")) return;
+  if (!window.confirm(t("Reset the fly? Its learned words move to the vault's Archive folder and it starts with an empty memory."))) return;
   setBusy(true);
   try {
-    resetStatus.textContent = "Resetting…";
+    resetStatus.textContent = t("Resetting…");
     resetStatus.title = "";
     try {
       const r = await fetch("/api/lab/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       if (!r.ok) {
-        resetStatus.textContent = "Reset failed: " + (await errorText(r));
+        resetStatus.textContent = t("Reset failed: {e}", { e: await errorText(r) });
         return;
       }
       const out = await r.json();
       const archive = String(out.archive || "");
-      resetStatus.textContent = "Archived to " + (archive.split(/[\\/]/).filter(Boolean).pop() || archive);
+      resetStatus.textContent = t("Archived to {p}", { p: archive.split(/[\\/]/).filter(Boolean).pop() || archive });
       resetStatus.title = archive;
     } catch (e) {
-      resetStatus.textContent = "Could not reach the server.";
+      resetStatus.textContent = t("Could not reach the server.");
       return;
     }
     await loadMemory();
