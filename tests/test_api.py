@@ -436,3 +436,18 @@ def test_brain_map_serves_bytes(monkeypatch, tmp_path, lclient):
     r = lclient.get("/api/brain-map")
     assert r.status_code == 200 and r.content[:8] == b"FLYMAP1\0"
     assert r.headers["content-type"] == "application/octet-stream"
+
+
+def test_starter_route(lclient, lab):
+    lab.start_from_starter = lambda: "C:/v/Archive/y"
+    assert lclient.post("/api/lab/starter", json={}).json() == {"archive": "C:/v/Archive/y"}
+    r = lclient.post("/api/lab/starter", json={}, headers={"Origin": "http://evil.example"})
+    assert r.status_code == 403
+
+
+def test_starter_route_404_when_missing(lclient, lab):
+    def missing():
+        raise FileNotFoundError("starter")
+    lab.start_from_starter = missing
+    r = lclient.post("/api/lab/starter", json={})
+    assert r.status_code == 404 and r.json()["detail"] == "The starter fly isn't in this copy of the project"

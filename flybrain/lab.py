@@ -31,7 +31,7 @@ def _checksum(memories: dict) -> str:
 
 class LabService:
     def __init__(self, weights, mcfg, vault, fly_service, channels_cfg, settings,
-                 simulate_fn=brain.simulate, model_params: dict | None = None):
+                 simulate_fn=brain.simulate, model_params: dict | None = None, starter_dir=None):
         self.base = weights
         self.mcfg = mcfg
         self.vault = vault
@@ -39,6 +39,7 @@ class LabService:
         self.channels_cfg = channels_cfg
         self.settings = settings
         self.model_params = model_params
+        self.starter_dir = starter_dir  # the starter fly (repo starter/); None: not available
         self._simulate_fn = simulate_fn
         self._lab_lock = threading.Lock()  # one job at a time
         self._vault_lock = threading.RLock()  # vault reads/writes from jobs and requests
@@ -103,7 +104,23 @@ class LabService:
     def memory(self) -> dict:
         with self._vault_lock:
             words = self.vault.summary()
-            return {"words": words, "warnings": list(self.vault.warnings)}
+            return {"words": words, "warnings": list(self.vault.warnings),
+                    "starter_available": self._starter_ok()}
+
+    def _starter_ok(self) -> bool:
+        from pathlib import Path
+        return self.starter_dir is not None and (Path(self.starter_dir) / "Words").is_dir()
+
+    def start_from_starter(self) -> str:
+        """Archive this fly's memory (like reset), then load the starter fly. FileNotFoundError if missing."""
+        if not self._starter_ok():
+            raise FileNotFoundError(str(self.starter_dir))
+        with self._lab_lock, self._vault_lock:
+            path = self.vault.reset()
+            self.vault.seed_from(self.starter_dir)
+            self._invalidate()
+            self._answer_cache = {}
+        return str(path)
 
     def reset(self) -> str:
         with self._lab_lock, self._vault_lock:  # never between a memory job's sync and write
