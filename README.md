@@ -61,4 +61,9 @@ The Lab is at http://localhost:8000/lab.html. Teach the fly a word, then see how
 - Deleting a word note forgets that word, and `memory_scale` in a note can be edited.
 - The Lab uses a connectome-wired rate model of the memory centre (spec §16); chat uses the whole-brain spiking model.
 
+**Train it to answer** (bottom of the Lab page). List up to 10 questions, each a cue word with a right answer and 1–3 wrong ones, then press Train. In chat, a message that contains a trained cue (for example "หิวข้าวมั้ย" for the cue หิว) shows the answer 100 simulated flies' brains pick.
+- The fly memorises pairs; it doesn't understand them. Untrained cues get no answer, and beyond about 10 questions memories interfere.
+- Saved in the vault under `Answers/` (`Answers.md` is readable in Obsidian); Reset archives it with everything else.
+- Real-model check: `.venv/Scripts/python -m pytest -m slow tests/test_answer_gate.py`.
+
 Model of anatomical connectivity, not a recording of a living fly. Connectome data: FlyWire (Dorkenwald et al. 2024; Schlegel et al. 2024), licensed [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
