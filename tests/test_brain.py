@@ -125,3 +125,28 @@ def test_trial_hz_shape_and_mean():
     assert r.trial_hz.dtype == np.float32
     np.testing.assert_allclose(r.trial_hz.mean(axis=1), r.mean_hz, rtol=1e-6)
     np.testing.assert_allclose(r.trial_hz.std(axis=1), r.std_hz, rtol=1e-5, atol=1e-5)
+
+
+def test_bin_counts_shape_and_total():
+    from flybrain.brain import BIN_MS
+    assert BIN_MS == 50.0
+    w = toy(3, [(0, 1, 1000.0), (1, 2, 1000.0)])
+    s = SimSettings(trials=3, sim_ms=120.0, seed=1)
+    r = simulate(w, {0: 200.0}, s)
+    assert r.bin_counts.shape == (3, 3)  # ceil(120 / 50)
+    spikes = np.rint(r.trial_hz.astype(np.float64) * (s.sim_ms / 1000.0)).sum(axis=1)
+    np.testing.assert_array_equal(r.bin_counts.sum(axis=1), spikes)
+    assert r.bin_counts[0].min() > 0  # the driven neuron fires in every bin
+
+
+def test_bins_follow_time():
+    # B only fires once A drives it: its first spikes can't come before A's
+    w = toy(2, [(0, 1, 1000.0)])
+    r = simulate(w, {0: 300.0}, SimSettings(trials=2, sim_ms=500.0, seed=2))
+    first = lambda row: int(np.argmax(row > 0))
+    assert first(r.bin_counts[1]) >= first(r.bin_counts[0])
+
+
+def test_no_input_bins_all_zero():
+    r = simulate(toy(3, [(0, 1, 1000.0)]), {}, SimSettings(trials=2, sim_ms=100.0, seed=1))
+    assert r.bin_counts.shape == (3, 2) and r.bin_counts.sum() == 0
