@@ -302,6 +302,10 @@ const TH = {
 
   // ---------- brain map ----------
   "See the brain 🧠": "ดูสมอง 🧠",
+  "Hide details": "ซ่อนรายละเอียด",
+  "Copy text": "คัดลอกข้อความ",
+  "Press and hold for more": "กดค้างเพื่อดูเพิ่ม",
+  "Press and hold a reply to see its brain or details.": "กดค้างที่ข้อความของแมลงวันเพื่อดูสมองหรือรายละเอียด",
   "The fly's brain, replayed": "สมองแมลงวัน เล่นซ้ำจากการจำลอง",
   "Close brain map": "ปิดแผนที่สมอง",
   "Play": "เล่น", "Pause": "หยุด", "Replay": "เล่นซ้ำ",
