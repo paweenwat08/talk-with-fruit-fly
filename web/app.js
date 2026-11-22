@@ -157,11 +157,65 @@ function showThinking(card, text) {
 // ---------- plain-words summary ----------
 // One short everyday-language line per result, from the same readouts shown below it.
 
+// Several ways to say each result, so a chat doesn't repeat itself. "up" is split by strength:
+// the behavior's glow (its readout's rate against the full-glow rate) picks low / med / high.
+// Only the wording varies: every line says the same thing the brain's readout says.
 const BEHAVIOR_WORDS = {
-  feeding: { up: "It wants to eat.", suppressed: "It wants to eat, but the bitter taste holds it back." },
-  antennal_grooming: { up: "It cleans its antennae." },
-  escape: { up: "It gets ready to fly away." },
+  feeding: {
+    up: {
+      low: ["It's a little curious about eating.", "Its proboscis twitches a little.", "It might want a taste."],
+      med: ["It wants to eat.", "It reaches out its proboscis to eat.", "It looks hungry."],
+      high: ["It really wants to eat!", "Its proboscis shoots right out!", "It's starving for that!"],
+    },
+    suppressed: ["It wants to eat, but the bitter taste holds it back.",
+      "It reaches to eat, then stops: too bitter.", "Hungry, but the bitterness puts it off."],
+  },
+  antennal_grooming: {
+    up: {
+      low: ["It gives its antennae a quick wipe.", "It touches its antennae."],
+      med: ["It cleans its antennae.", "It rubs its antennae clean.", "It grooms its antennae with its front legs."],
+      high: ["It scrubs its antennae hard!", "It can't stop cleaning its antennae!"],
+    },
+  },
+  escape: {
+    up: {
+      low: ["It gets a little jumpy.", "It tenses up, ready to go."],
+      med: ["It gets ready to fly away.", "It's about to take off!", "It wants to get away."],
+      high: ["It jumps to fly away right now!", "Full panic: it takes off!"],
+    },
+  },
 };
+
+const STILL_WORDS = {
+  bitter: ["It doesn't like that: bitter holds back eating, but there's no movement to see.",
+    "It doesn't like that taste, but it doesn't move."],
+  heard: ["The fly heard you, but didn't move.", "It heard your voice and stayed still.",
+    "Its antennae picked up your voice, but nothing more."],
+  none: ["No visible reaction.", "It just stays still."],
+};
+
+function strength(glow) {
+  const g = Number(glow) || 0;
+  return g < 0.5 ? "low" : g < 0.95 ? "med" : "high";  // measured: sugar low/med/high glows 0.39/0.81/1.00
+}
+
+// a random line from `list`, never the same one twice in a row for the same `key`
+const lastPick = {};
+function pick(key, list) {
+  if (!Array.isArray(list)) return list;
+  let i = Math.floor(Math.random() * list.length);
+  if (list.length > 1 && i === lastPick[key]) i = (i + 1) % list.length;
+  lastPick[key] = i;
+  return list[i];
+}
+
+function behaviorWords(b) {
+  const w = BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state];
+  if (!w) return null;
+  if (Array.isArray(w)) return pick(b.id + ":" + b.state, w);
+  const level = strength(b.glow);
+  return pick(b.id + ":" + level, w[level]);
+}
 
 // `heard`: the plan sent the hearing channel, so a still fly still got the message.
 // `bitter`: bitter was sent. Bitter taste has no movement of its own (it only holds back
@@ -181,10 +235,10 @@ function tasteWhy(translation) {
 function plainSummary(behaviors, heard, bitter, why) {
   const box = el("div", "plain-summary");
   const active = (behaviors || []).filter((b) => b.state !== "none");
-  const lines = active.map((b) => t((BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
+  const lines = active.map((b) => t(behaviorWords(b) ||
     (b.state === "up" ? "{b} switched on." : "{b} was held back."), { b: t(b.label) }));
-  const none = bitter ? "It doesn't like that: bitter holds back eating, but there's no movement to see."
-    : heard ? "The fly heard you, but didn't move." : "No visible reaction.";
+  const kind = bitter ? "bitter" : heard ? "heard" : "none";
+  const none = pick("still:" + kind, STILL_WORDS[kind]);
   box.append(el("p", null, lines.length ? lines.join(" ") : t(none)));
   if (why) box.append(el("p", "plain-why", t(why)));
   return box;
