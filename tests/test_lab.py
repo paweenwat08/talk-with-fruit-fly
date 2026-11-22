@@ -236,11 +236,11 @@ def test_answers_job_trains_saves_and_scores(env):
 def test_answers_job_failure_keeps_old_memory(env):
     lab, sim, fly, vault = env
     train_answers_job(lab)
-    before = load_answers(vault.root, len(lab.mcfg.syn_pos))
+    before = load_answers(vault.root, lab.mcfg.syn_key)
     sim.fail_on = len(sim.calls) + 3
     j = wait(lab, lab.start_answers([{"cue": "scared", "answer": "fly", "wrong": ["eat"]}]))
     assert j["state"] == "failed"
-    after = load_answers(vault.root, len(lab.mcfg.syn_pos))
+    after = load_answers(vault.root, lab.mcfg.syn_key)
     assert after["items"] == before["items"]
 
 
@@ -317,3 +317,75 @@ def test_answer_for_two_cues_at_same_position(env):
                             {"cue": "หิวน้ำ", "answer": "ดื่ม", "wrong": ["นอน"]}])
     res = lab.answer_for("หิวน้ำไหม")
     assert res["cue"] == "หิว"  # same position: the first trained question wins
+
+
+# ----- the starter fly -------------------------------------------------------------------------
+
+import shutil
+from pathlib import Path
+
+
+def make_starter(lab, vault, tmp_path):
+    """A starter folder made like scripts/build_starter_fly.py: real jobs in a vault, then copied."""
+    learn(lab, "treat")
+    train_answers_job(lab)
+    starter = tmp_path / "starter"
+    for name in ("Words", "Memory", "Answers", "Experiments", "Fly.md"):
+        src = vault.root / name
+        (shutil.copytree if src.is_dir() else shutil.copy2)(src, starter / name)
+    lab.reset()
+    return starter
+
+
+def test_empty_vault_is_seeded(env, tmp_path):
+    lab, sim, fly, vault = env
+    starter = make_starter(lab, vault, tmp_path)
+    fresh = Vault(tmp_path / "fresh", lab.mcfg)
+    (fresh.root / ".obsidian").mkdir(parents=True)
+    (fresh.root / "Welcome.md").write_text("hi", encoding="utf-8")
+    (fresh.root / "Archive" / "old").mkdir(parents=True)
+    assert fresh.is_empty()
+    assert fresh.seed_from(starter) is True
+    assert "treat" in fresh.sync()
+    assert (fresh.root / "Answers" / "answers.npz").exists()
+    assert (fresh.root / "Welcome.md").read_text(encoding="utf-8") == "hi"
+
+
+def test_vault_with_memory_is_never_seeded(env, tmp_path):
+    lab, sim, fly, vault = env
+    starter = make_starter(lab, vault, tmp_path)
+    learn(lab, "tree")
+    assert not vault.is_empty()
+    assert vault.seed_from(starter) is False
+    assert set(vault.sync()) == {"tree"}
+
+
+def test_answers_alone_make_a_vault_not_empty(env, tmp_path):
+    lab, sim, fly, vault = env
+    train_answers_job(lab)
+    assert not vault.is_empty()
+
+
+def test_seed_from_missing_starter(env, tmp_path):
+    lab, sim, fly, vault = env
+    assert vault.seed_from(tmp_path / "nope") is False
+
+
+def test_start_from_starter_archives_then_seeds(env, tmp_path):
+    lab, sim, fly, vault = env
+    starter = make_starter(lab, vault, tmp_path)
+    lab.starter_dir = starter
+    learn(lab, "tree")
+    archive = lab.start_from_starter()
+    assert (Path(archive) / "Words").exists()  # "tree" was archived, not deleted
+    assert set(vault.sync()) == {"treat"}
+    assert lab.answer_for("hungry?")["cue"] == "hungry"
+    assert lab.memory()["starter_available"] is True
+
+
+def test_start_from_starter_missing_raises(env, tmp_path):
+    lab, sim, fly, vault = env
+    lab.starter_dir = tmp_path / "nope"
+    assert lab.memory()["starter_available"] is False
+    with pytest.raises(FileNotFoundError):
+        lab.start_from_starter()

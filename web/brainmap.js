@@ -6,6 +6,7 @@
 
 (function () {
   const PLAY_MS_PER_SIM_S = 4000;   // 1 s of simulation replays over about 4 s
+  const MAX_CANVAS_PX = 1600;       // device-pixel width cap: big high-DPI screens stay smooth
   const AFTERGLOW_BINS = 1.5;       // exponential fade, in bins
   const BG = [13, 14, 16];
   const CLASS_INFO = [               // order = flybrain/brain_map.py CLASSES
@@ -161,8 +162,8 @@
   function layout() {
     const p = positions;
     const c = dialog.canvas;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = Math.max(200, dialog.canvas.parentElement.clientWidth);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, MAX_CANVAS_PX / cssW);
     const cssH = Math.round(cssW * (p.maxY / 65535)) + 8;
     c.style.width = cssW + "px";
     c.style.height = cssH + "px";
@@ -281,8 +282,11 @@
     state = { a, t: 0, playing: false, opener };
     layout();
     dialog.canvas.setAttribute("aria-label", t("Brain map: {n} neurons fired above rest", { n: a.nActive }));
+    let hidden = 0;
+    for (let j = 0; j < a.neurons.length; j++) if (p.cls[a.neurons[j]] === 255) hidden++;
     dialog.count.textContent = t("{n} of {total} neurons fired above rest",
-      { n: a.nActive.toLocaleString(), total: p.n.toLocaleString() });
+      { n: a.nActive.toLocaleString(), total: p.n.toLocaleString() }) +
+      (hidden ? " " + t("({h} not drawn: FlyWire has no position for them)", { h: hidden }) : "");
     dialog.note.textContent = a.nActive ? "" : t("No neuron fired more than at rest for this message.");
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce || !a.nActive) {

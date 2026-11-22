@@ -363,6 +363,33 @@ class Vault:
             lines += [f"- [[{p.stem}]]" for p in sorted(self._exp_dir.glob("*.md"), reverse=True)]
         _atomic_text(self.root / "Fly.md", "\n".join(lines) + "\n")
 
+    # ----- the starter fly (scripts/build_starter_fly.py) -------------------------------------
+    STARTER_PARTS = ("Words", "Memory", "Answers", "Experiments", "Fly.md")
+
+    def is_empty(self) -> bool:
+        """No learned word, no word memory and no trained answers (notes like Welcome.md don't count)."""
+        return not (any(self._words_dir.glob("*.md")) or any(self._mem_dir.glob("*.npz"))
+                    or (self.root / "Answers" / "answers.npz").exists())
+
+    def seed_from(self, src: Path) -> bool:
+        """Copy the starter fly into an empty vault; never replaces anything. True if it copied."""
+        src = Path(src)
+        if not (src / "Words").is_dir() or not self.is_empty():
+            return False
+        for name in self.STARTER_PARTS:
+            part = src / name
+            files = [part] if part.is_file() else sorted(p for p in part.rglob("*") if p.is_file())
+            for f in files:
+                dest = self.root / f.relative_to(src)
+                if not dest.exists():  # e.g. an old Experiments/ note of the same name stays as it is
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(f, dest)
+        self._cache.clear()
+        self._pending.clear()
+        self._words = {}
+        self.sync()
+        return True
+
     def reset(self) -> Path:
         dest = self._archive_dir()
         for name in ("Words", "Memory", "Fly.md", "Answers"):  # Answers/: flybrain.answer_store

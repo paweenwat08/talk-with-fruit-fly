@@ -13,6 +13,7 @@ WEIGHTS_NPZ = PROJECT_ROOT / "data" / "processed" / "brain_weights.npz"
 NEURON_INDEX = PROJECT_ROOT / "data" / "processed" / "neuron_index.parquet"
 ANNOTATIONS_TSV = PROJECT_ROOT / "data" / "raw" / "flywire_annotations" / "Supplemental_file1_neuron_annotations.tsv"
 BRAIN_MAP_BIN = PROJECT_ROOT / "data" / "processed" / "brain_map.bin"
+STARTER_DIR = PROJECT_ROOT / "starter"  # the starter fly (scripts/build_starter_fly.py)
 CHANNELS_YAML = PROJECT_ROOT / "config" / "channels.yaml"
 MEMORY_YAML = PROJECT_ROOT / "config" / "memory.yaml"
 FEELINGS_YAML = PROJECT_ROOT / "config" / "feelings.yaml"
@@ -153,10 +154,12 @@ def _build_lab(weights, config, service):
     mcfg = load_memory_config(MEMORY_YAML, mb, receptor_types=weights.cell_types)
     rp = load_rate_params(MEMORY_YAML)
     vault = Vault(_vault_path(), mcfg)
+    if vault.seed_from(STARTER_DIR):  # only ever into an empty vault
+        log.info("empty vault: loaded the starter fly from %s", STARTER_DIR)
     model_params = {k: getattr(rp, k) for k in ("theta", "g_apl", "b_hz", "w0", "noise_sd", "kc_scale_hz")}
     return LabService(rate_base(mb, mcfg, rp.w0), mcfg, vault, service, config,
                       SimSettings(deadline_s=3600.0), simulate_fn=rate_simulator(mcfg, rp),
-                      model_params=model_params)
+                      model_params=model_params, starter_dir=STARTER_DIR)
 
 
 def _translate_fn():
@@ -230,7 +233,7 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
             path = brain_map.ensure_positions(ANNOTATIONS_TSV, NEURON_INDEX, BRAIN_MAP_BIN)
         except FileNotFoundError:
             raise HTTPException(404, "Run scripts/build_brain_map.py after downloading the FlyWire annotations")
-        return FileResponse(path, media_type="application/octet-stream")
+        return FileResponse(path, media_type="application/octet-stream", headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/channels")
     def channels():
@@ -319,6 +322,13 @@ def _lab_routes(app: FastAPI, lab) -> None:
     @app.post("/api/lab/reset", dependencies=[Depends(_same_origin)])
     def lab_reset():
         return {"archive": lab.reset()}
+
+    @app.post("/api/lab/starter", dependencies=[Depends(_same_origin)])
+    def lab_starter():
+        try:
+            return {"archive": lab.start_from_starter()}
+        except FileNotFoundError:
+            raise HTTPException(404, "The starter fly isn't in this copy of the project")
 
     @app.post("/api/lab/answers/train", dependencies=[Depends(_same_origin)])
     def lab_answers_train(body: AnswersTrainRequest):

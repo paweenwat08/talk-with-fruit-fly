@@ -28,6 +28,13 @@
   Cite Schlegel et al. 2024 and Dorkenwald et al. 2024; review the licence before any
   redistribution. Neither file is committed.
 
+### Starter fly (`starter/`, committed)
+
+A small vault snapshot (~215 kB) that the server copies into an empty vault: four learned words and six
+trained answers. It is derived data, learned by the Lab's rate model from the FlyWire wiring with fixed
+seeds; rebuild it with `.venv/Scripts/python scripts/build_starter_fly.py --force` (it refuses to write
+unless every trained answer is right). Memory is keyed by FlyWire 783 synapse root IDs.
+
 ## Processing
 
 The connection data was inspected and transformed into regional and whole-brain edge tables. Neuron graph metrics were calculated, and cell-type annotations were joined to the graph metrics.
