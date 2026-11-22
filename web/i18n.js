@@ -310,7 +310,6 @@ const TH = {
   "Refreshing the page clears the chat.": "รีเฟรชหน้าแล้วแชทจะหายไปนะ",
   "Copy text": "คัดลอกข้อความ",
   "Close": "ปิด",
-  "Language": "ภาษา",
   "Export memory": "ส่งออกความจำ",
   "Import memory": "นำเข้าความจำ",
   "Load the memory in {f}? This fly's memory moves to the vault's Archive folder first.":
