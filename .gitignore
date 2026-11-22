@@ -25,3 +25,6 @@ fruitflyVault
 
 # Claude Code local config (machine-specific paths)
 .claude/
+
+# Hugging Face Space folder (scripts/build_space.py)
+build/

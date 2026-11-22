@@ -10,7 +10,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -213,16 +213,27 @@ GUEST_PER_MINUTE = 12
 GUEST_NO = "Not available in guest mode"
 
 
+LAB_OFF = "The Lab is off on this server"
+
+
+def _env_flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
+
+
 def _guest_env() -> bool:
-    return os.environ.get("FLYBRAIN_GUEST", "").strip().lower() in ("1", "true", "yes")
+    return _env_flag("FLYBRAIN_GUEST")
 
 
 def create_app(service=None, lab=None, lab_error: str | None = None, active=None,
-               guest: bool | None = None) -> FastAPI:
+               guest: bool | None = None, lab_page: bool | None = None) -> FastAPI:
     """`active`: the ActiveTranslator behind the settings panel (default: the service's own, else
-    one built from the settings file). `guest`: guest mode (default: FLYBRAIN_GUEST)."""
+    one built from the settings file). `guest`: guest mode (default: FLYBRAIN_GUEST).
+    `lab_page`: False hides the Lab page and refuses every /api/lab route (default: on unless
+    FLYBRAIN_NO_LAB), for a hosted server where one experiment would hold the CPU for minutes.
+    Chat still uses the fly's trained answers and learned words."""
     from flybrain import settings
     guest = _guest_env() if guest is None else guest
+    lab_page = (not _env_flag("FLYBRAIN_NO_LAB")) if lab_page is None else lab_page
     if service is None:
         service, lab, lab_error = _load_services()
     if active is None:
@@ -234,7 +245,17 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
 
     @app.get("/api/mode")
     def mode():
-        return {"guest": guest}
+        return {"guest": guest, "lab": lab_page}
+
+    if not lab_page:
+        @app.middleware("http")
+        async def no_lab(request: Request, call_next):
+            path = request.url.path
+            if path.startswith("/api/lab"):
+                return JSONResponse({"detail": LAB_OFF}, status_code=403)
+            if path.rstrip("/").endswith("lab.html"):
+                return RedirectResponse("/", status_code=302)
+            return await call_next(request)
 
     if guest:
         recent: list = []  # times of recent guest simulations (one PC, one queue)
@@ -254,7 +275,8 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
                                             status_code=429)
                     recent.append(now)
             return await call_next(request)
-    _settings_routes(app, service, active)
+    else:
+        _settings_routes(app, service, active)  # a guest server has no settings routes at all
 
     def memories_for(text: str) -> list:
         if lab is None:
