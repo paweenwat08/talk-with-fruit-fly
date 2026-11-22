@@ -1,10 +1,13 @@
+import base64
+import binascii
+import datetime
 import logging
 import os
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -117,6 +120,10 @@ class AnswerItemBody(BaseModel):
     cue: Annotated[str, StringConstraints(max_length=60)]
     answer: Annotated[str, StringConstraints(max_length=60)]
     wrong: Annotated[list[Annotated[str, StringConstraints(max_length=60)]], Field(max_length=10)]
+
+
+class ImportRequest(BaseModel):
+    zip: str = Field(max_length=28_000_000)  # base64 of a .zip; ~20 MB of file
 
 
 class AnswersTrainRequest(BaseModel):
@@ -329,6 +336,23 @@ def _lab_routes(app: FastAPI, lab) -> None:
             return {"archive": lab.start_from_starter()}
         except FileNotFoundError:
             raise HTTPException(404, "The starter fly isn't in this copy of the project")
+
+    @app.get("/api/lab/export")
+    def lab_export():
+        name = f"fly-memory-{datetime.date.today().isoformat()}.zip"
+        return Response(lab.export_zip(), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.post("/api/lab/import", dependencies=[Depends(_same_origin)])
+    def lab_import(body: ImportRequest):
+        try:
+            data = base64.b64decode(body.zip, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(422, "This isn't a fly memory file.")
+        try:
+            return {"archive": lab.import_zip(data)}
+        except ValueError as e:
+            raise HTTPException(422, str(e))
 
     @app.post("/api/lab/answers/train", dependencies=[Depends(_same_origin)])
     def lab_answers_train(body: AnswersTrainRequest):

@@ -461,3 +461,30 @@ def test_brain_map_is_rechecked_by_browsers(monkeypatch, tmp_path, lclient):
     monkeypatch.setattr(api, "NEURON_INDEX", idx)
     monkeypatch.setattr(api, "BRAIN_MAP_BIN", tmp_path / "brain_map.bin")
     assert lclient.get("/api/brain-map").headers["cache-control"] == "no-cache"
+
+
+def test_export_route(lclient, lab):
+    lab.export_zip = lambda: b"PK zip"
+    r = lclient.get("/api/lab/export")
+    assert r.status_code == 200 and r.content == b"PK zip"
+    assert r.headers["content-type"] == "application/zip"
+    assert "attachment" in r.headers["content-disposition"] and ".zip" in r.headers["content-disposition"]
+
+
+def test_import_route(lclient, lab):
+    import base64
+    got = []
+    lab.import_zip = lambda data: got.append(data) or "C:/v/Archive/z"
+    r = lclient.post("/api/lab/import", json={"zip": base64.b64encode(b"PK data").decode()})
+    assert r.json() == {"archive": "C:/v/Archive/z"} and got == [b"PK data"]
+    r = lclient.post("/api/lab/import", json={"zip": "aGk="}, headers={"Origin": "http://evil.example"})
+    assert r.status_code == 403
+
+
+def test_import_route_rejects_bad_file(lclient, lab):
+    def bad(data):
+        raise ValueError("This isn't a fly memory file.")
+    lab.import_zip = bad
+    r = lclient.post("/api/lab/import", json={"zip": "aGk="})
+    assert r.status_code == 422 and r.json()["detail"] == "This isn't a fly memory file."
+    assert lclient.post("/api/lab/import", json={"zip": "not base64!!"}).status_code == 422

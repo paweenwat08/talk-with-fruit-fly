@@ -303,8 +303,34 @@ const TH = {
   // ---------- brain map ----------
   "See the brain 🧠": "ดูสมอง 🧠",
   "Hide details": "ซ่อนรายละเอียด",
+  "It took your words as nice: to a fly, nice feels like a little sweet taste.":
+    "มันรู้สึกว่าคำของคุณดี สำหรับแมลงวัน คำดีๆ เหมือนได้ชิมของหวานนิดๆ",
+  "It took your words as mean: to a fly, mean feels like a bitter taste.":
+    "มันรู้สึกว่าคำของคุณไม่ดี สำหรับแมลงวัน คำร้ายๆ เหมือนได้ชิมรสขม",
+  "Refreshing the page clears the chat.": "รีเฟรชหน้าแล้วแชทจะหายไปนะ",
   "Copy text": "คัดลอกข้อความ",
+  "Close": "ปิด",
+  "It remembers '{w}' from the Lab: it likes it.": "มันจำคำว่า '{w}' จากแล็บได้: มันชอบคำนี้",
+  "It remembers '{w}' from the Lab: it stays away from it.": "มันจำคำว่า '{w}' จากแล็บได้: มันหลีกเลี่ยงคำนี้",
+  "It remembers '{w}' from the Lab, but has no feeling about it.": "มันจำคำว่า '{w}' จากแล็บได้ แต่ไม่ได้รู้สึกอะไรกับคำนี้",
+  "Your words felt both nice and a bit mean: to a fly, that's sweet and bitter at once.":
+    "คำของคุณมีทั้งดีและไม่ดีปนกัน สำหรับแมลงวัน เหมือนได้ชิมหวานกับขมพร้อมกัน",
+  "Export memory": "ส่งออกความจำ",
+  "Import memory": "นำเข้าความจำ",
+  "Load the memory in {f}? This fly's memory moves to the vault's Archive folder first.":
+    "โหลดความจำจาก {f} ไหม? ความจำปัจจุบันของแมลงวันจะถูกย้ายไปเก็บในโฟลเดอร์ Archive ก่อน",
+  "Loading the memory…": "กำลังโหลดความจำ…",
+  "Memory loaded. Old memory archived.": "โหลดความจำแล้ว ความจำเดิมเก็บไว้ใน Archive",
+  "This isn't a fly memory file.": "ไฟล์นี้ไม่ใช่ไฟล์ความจำของแมลงวัน",
+  "This file is too big to be a fly's memory.": "ไฟล์นี้ใหญ่เกินกว่าจะเป็นความจำของแมลงวัน",
+  "Experiment": "การทดลอง",
+  "Train answers": "ฝึกให้ตอบ",
+  "Memory": "ความจำ",
+  "Say something to the fly…": "พูดอะไรกับแมลงวันก็ได้…",
   "Press and hold for more": "กดค้างเพื่อดูเพิ่ม",
+  "Right-click or press Enter for more": "คลิกขวาหรือกด Enter เพื่อดูเพิ่ม",
+  "Right-click a reply (or focus it and press Enter) to see its brain or details.":
+    "คลิกขวาที่ข้อความของแมลงวัน (หรือเลือกแล้วกด Enter) เพื่อดูสมองหรือรายละเอียด",
   "Press and hold a reply to see its brain or details.": "กดค้างที่ข้อความของแมลงวันเพื่อดูสมองหรือรายละเอียด",
   "The fly's brain, replayed": "สมองแมลงวัน เล่นซ้ำจากการจำลอง",
   "Close brain map": "ปิดแผนที่สมอง",

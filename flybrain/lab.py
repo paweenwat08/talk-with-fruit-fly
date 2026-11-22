@@ -4,13 +4,15 @@ Jobs run one at a time (lab lock) and every simulation goes through
 FlyService.run_exclusive, so the Lab and chat share one simulation lock.
 """
 import hashlib
+import tempfile
+from pathlib import Path
 import logging
 import threading
 import uuid
 
 import numpy as np
 
-from flybrain import answer_store, answers as qa, brain
+from flybrain import answer_store, answers as qa, brain, memory_zip
 from flybrain.odor import normalize_word, odor_code
 from flybrain.protocol import ProtocolRequest, run_protocol, test_preference
 from flybrain.vault import _valence
@@ -120,6 +122,29 @@ class LabService:
             self.vault.seed_from(self.starter_dir)
             self._invalidate()
             self._answer_cache = {}
+        return str(path)
+
+    def export_zip(self) -> bytes:
+        """This fly's memory as one .zip (flybrain.memory_zip)."""
+        with self._vault_lock:
+            self.vault.sync()
+            return memory_zip.pack(self.vault.root)
+
+    def import_zip(self, data: bytes) -> str:
+        """Archive this fly's memory (like reset), then load the one in `data`.
+        ValueError, with nothing changed, if `data` isn't a fly's memory."""
+        files = memory_zip.read(data)
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            for name, body in files.items():
+                (src / name).parent.mkdir(parents=True, exist_ok=True)
+                (src / name).write_bytes(body)
+            (src / "Words").mkdir(exist_ok=True)  # a fly with only trained answers has no words
+            with self._lab_lock, self._vault_lock:
+                path = self.vault.reset()
+                self.vault.seed_from(src)
+                self._invalidate()
+                self._answer_cache = {}
         return str(path)
 
     def reset(self) -> str:

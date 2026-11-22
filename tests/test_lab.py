@@ -389,3 +389,33 @@ def test_start_from_starter_missing_raises(env, tmp_path):
     assert lab.memory()["starter_available"] is False
     with pytest.raises(FileNotFoundError):
         lab.start_from_starter()
+
+
+def test_export_then_import_brings_the_fly_back(env):
+    lab, sim, fly, vault = env
+    learn(lab, "treat")
+    data = lab.export_zip()
+    lab.reset()
+    assert vault.sync() == {} or set(vault.sync()) == set()
+    archive = lab.import_zip(data)
+    assert set(vault.sync()) == {"treat"}
+    assert archive  # the memory before the import was archived
+
+
+def test_import_archives_current_memory(env):
+    lab, sim, fly, vault = env
+    learn(lab, "treat")
+    data = lab.export_zip()
+    lab.reset()
+    learn(lab, "tree")
+    archive = lab.import_zip(data)
+    assert (Path(archive) / "Words").exists()  # "tree" was archived, not deleted
+    assert set(vault.sync()) == {"treat"}
+
+
+def test_import_bad_file_changes_nothing(env):
+    lab, sim, fly, vault = env
+    learn(lab, "treat")
+    with pytest.raises(ValueError):
+        lab.import_zip(b"not a zip")
+    assert set(vault.sync()) == {"treat"}

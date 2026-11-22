@@ -123,6 +123,7 @@ function applyBehaviors(svg, behaviors) {
 // ---------- cards ----------
 
 function addUserBubble(text, kind, iconNode) {
+  document.body.classList.add("chatting");  // small screens fold the header away once you talk
   const row = el("div", "msg msg-user");
   const bubble = el("div", "bubble" + (kind === "stim" ? " bubble-stim" : ""), text);
   if (iconNode) bubble.prepend(iconNode, document.createTextNode(" "));
@@ -165,7 +166,19 @@ const BEHAVIOR_WORDS = {
 // `heard`: the plan sent the hearing channel, so a still fly still got the message.
 // `bitter`: bitter was sent. Bitter taste has no movement of its own (it only holds back
 // feeding), so a still fly that tasted bitter is said not to like it rather than "no reaction".
-function plainSummary(behaviors, heard, bitter) {
+// `why`: a line saying a Good/Bad feeling was sent as a taste, so a greeting that ends in
+// "It wants to eat" makes sense (a fly has no sense for kind words; Good reaches it as sugar).
+// Good/Bad sent as a taste, with no real taste word (sweet/disgust) in the message
+function tasteWhy(translation) {
+  const fs = translation.feelings || [];
+  const sends = (id, ch) => fs.some((f) => f.id === id && String(f.sends || "").startsWith(ch));
+  if (sends("good", "sugar") && sends("bad", "bitter")) return "Your words felt both nice and a bit mean: to a fly, that's sweet and bitter at once.";
+  if (sends("good", "sugar") && !sends("sweet", "sugar")) return "It took your words as nice: to a fly, nice feels like a little sweet taste.";
+  if (sends("bad", "bitter") && !sends("disgust", "bitter")) return "It took your words as mean: to a fly, mean feels like a bitter taste.";
+  return null;
+}
+
+function plainSummary(behaviors, heard, bitter, why) {
   const box = el("div", "plain-summary");
   const active = (behaviors || []).filter((b) => b.state !== "none");
   const lines = active.map((b) => t((BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
@@ -173,6 +186,7 @@ function plainSummary(behaviors, heard, bitter) {
   const none = bitter ? "It doesn't like that: bitter holds back eating, but there's no movement to see."
     : heard ? "The fly heard you, but didn't move." : "No visible reaction.";
   box.append(el("p", null, lines.length ? lines.join(" ") : t(none)));
+  if (why) box.append(el("p", "plain-why", t(why)));
   return box;
 }
 
@@ -404,6 +418,13 @@ function fmtSigned(x) {
 }
 
 // one line per learned word found in the message (spec §9, chat integration)
+// what a remembered word means, in plain words (the PI numbers stay under Details)
+const MEMORY_WORDS = {
+  approach: "It remembers '{w}' from the Lab: it likes it.",
+  avoid: "It remembers '{w}' from the Lab: it stays away from it.",
+  neutral: "It remembers '{w}' from the Lab, but has no feeling about it.",
+};
+
 function memoryLines(memories) {
   const box = el("div", "memories");
   for (const m of memories) {
@@ -421,6 +442,13 @@ function answerBlock(a) {
   const word = el("p", "answer-word", t("The fly answers:") + " ");
   word.append(el("strong", null, a.winner));
   box.append(word, el("p", "answer-votes", t("{a} of {n} flies picked it", { a: votes, n })));
+  return box;
+}
+
+// the vote bars and how the answer was found: under Details
+function answerDetail(a) {
+  const box = el("div", "answer-detail");
+  const n = Number(a.n) || 0;
   const bars = el("ul", "answer-bars");
   bars.setAttribute("aria-hidden", "true");  // the line above says it in words
   for (const [opt, count] of Object.entries(a.counts || {})) {
@@ -446,10 +474,16 @@ function renderCard(response, card) {
   if (answer && answer.winner) {
     const panel = card.querySelector(":scope > .specimen");
     card.insertBefore(answerBlock(answer), panel ? panel.nextSibling : card.firstChild);
+    card.append(answerDetail(answer));
   }
   const memories = (response && response.memories) || [];
   if (memories.length) {
     const lines = memoryLines(memories);
+    const note = el("div", "memory-note");
+    for (const m of memories) note.append(el("p", null, t(MEMORY_WORDS[m.valence] || MEMORY_WORDS.neutral, { w: m.word })));
+    const summary = card.querySelector(":scope > .plain-summary");
+    if (summary) summary.after(note);
+    else card.append(note);
     const details = card.querySelector(":scope > .details");
     if (details) card.insertBefore(lines, details);
     else card.append(lines);
@@ -461,7 +495,7 @@ function renderCard(response, card) {
 // ---------- chat bubble: small fly avatar, short reply, the rest behind a hold menu ----------
 
 // What stays in the bubble; everything else waits under "Details" in the hold menu.
-const BUBBLE_KEEP = ".plain-summary, .answer-block, .status, .reason, .typing";
+const BUBBLE_KEEP = ".plain-summary, .answer-block, .memory-note, .status:not(.status-threshold), .reason, .typing";
 let holdHintShown = false;
 
 function toChat(card) {
@@ -478,10 +512,12 @@ function toChat(card) {
   if (more.children.length) card.append(more);
   card.tabIndex = 0;
   card.setAttribute("aria-haspopup", "menu");
-  card.title = t("Press and hold for more");
+  const touch = window.matchMedia("(pointer: coarse)").matches;
+  card.title = t(touch ? "Press and hold for more" : "Right-click or press Enter for more");
   if (!holdHintShown) {
     holdHintShown = true;
-    row.after(el("p", "hold-hint", t("Press and hold a reply to see its brain or details.")));
+    row.after(el("p", "hold-hint", t(touch ? "Press and hold a reply to see its brain or details."
+      : "Right-click a reply (or focus it and press Enter) to see its brain or details.")));
   }
 }
 
@@ -501,20 +537,26 @@ function openMenu(card, x, y) {
   menu.setAttribute("role", "menu");
   menu._card = card;
   card.classList.add("held");
-  const item = (label, fn) => {
-    const b = el("button", null, label);
+  const item = (iconName, label, fn) => {
+    const b = el("button", null, label.replace(/\s*🧠$/u, ""));
     b.type = "button";
+    b.tabIndex = -1;  // arrow keys move between items (menu pattern); Tab leaves the menu
     b.setAttribute("role", "menuitem");
+    b.prepend(icon(iconName));
     b.addEventListener("click", () => { closeMenu(); fn(); });
     menu.append(b);
   };
-  if (card._activity) item(t("See the brain 🧠"), () => window.openBrainMap(card._activity, card));
-  if (card.querySelector(":scope > .more")) {
-    const open = card.classList.contains("expanded");
-    item(open ? t("Hide details") : t("Details") + " 📋", () => card.classList.toggle("expanded"));
-  }
-  item(t("Copy text") + " ⧉", () => navigator.clipboard?.writeText(
+  if (card._activity) item("brain", t("See the brain 🧠"), () => window.openBrainMap(card._activity, card));
+  if (card.querySelector(":scope > .more")) item("list", t("Details"), () => openDetails(card));
+  item("copy", t("Copy text"), () => navigator.clipboard?.writeText(
     [...card.querySelectorAll(":scope > :not(.more)")].map((n) => n.innerText).join("\n")));
+  menu.addEventListener("keydown", (e) => {
+    const items = [...menu.querySelectorAll("button")];
+    const i = items.indexOf(document.activeElement);
+    const go = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (go !== undefined) { e.preventDefault(); items[(go + items.length) % items.length].focus(); }
+    if (e.key === "Tab") { const c = menu._card; closeMenu(); c.focus(); }
+  });
   document.body.append(menu);
   const r = card.getBoundingClientRect();
   const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -523,6 +565,44 @@ function openMenu(card, x, y) {
   menu.style.left = left + "px";
   menu.style.top = top + "px";
   menu.querySelector("button").focus();
+}
+
+// Details open in a sheet with its own scroll (a bottom sheet on phones), so the chat
+// doesn't grow. The reply's .more block moves in and goes back on close, keeping its buttons.
+function openDetails(card) {
+  const more = card.querySelector(":scope > .more");
+  const backdrop = el("div", "sheet-backdrop");
+  const sheet = el("div", "sheet");
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", t("Details"));
+  const head = el("div", "sheet-head");
+  const close = el("button", "sheet-close", "✕");
+  close.type = "button";
+  close.setAttribute("aria-label", t("Close"));
+  const summary = card.querySelector(":scope > .plain-summary p");
+  head.append(el("strong", null, summary ? summary.textContent : t("Details")), close);
+  const body = el("div", "sheet-body");
+  body.append(more);
+  sheet.append(el("i", "sheet-grip"), head, body);
+  backdrop.append(sheet);
+  const others = [...document.body.children].filter((n) => !n.inert);
+  for (const n of others) n.inert = true;  // keyboard focus stays in the sheet
+  document.body.append(backdrop);
+  document.body.classList.add("sheet-open");
+  const done = () => {
+    for (const n of others) n.inert = false;
+    card.append(more);
+    backdrop.remove();
+    document.body.classList.remove("sheet-open");
+    document.removeEventListener("keydown", onKey);
+    card.focus();
+  };
+  const onKey = (e) => { if (e.key === "Escape") done(); };
+  close.addEventListener("click", done);
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) done(); });
+  document.addEventListener("keydown", onKey);
+  close.focus();
 }
 
 function replyCard(target) {
@@ -615,7 +695,7 @@ function renderBody(response, card) {
 
   applyBehaviors(fly, res.reading.behaviors || []);
   const sent = (translation.channels || []).map((c) => c.id);
-  card.append(plainSummary(res.reading.behaviors, sent.includes("hearing"), sent.includes("bitter")));
+  card.append(plainSummary(res.reading.behaviors, sent.includes("hearing"), sent.includes("bitter"), tasteWhy(translation)));
   card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
     for (const n of res.notes) card.append(el("p", "note", t(n)));
@@ -624,7 +704,7 @@ function renderBody(response, card) {
   const active = (res.reading.behaviors || []).filter((b) => b.state !== "none");
   if (active.length === 0) {
     card.className = "card card-nothing";
-    card.append(el("p", "status", t("No behavior crossed the threshold.")));
+    card.append(el("p", "status status-threshold", t("No behavior crossed the threshold.")));
   } else {
     card.className = "card card-reading";
     for (const b of active) card.append(behaviorLine(b));
@@ -700,19 +780,35 @@ function stimulate(ch) {
 // ---------- wiring ----------
 
 function updateCounter() {
-  counter.textContent = [...textarea.value].length + " / " + MAX_LEN;
+  const n = [...textarea.value].length;
+  counter.textContent = n + " / " + MAX_LEN;
+  form.classList.toggle("typed", n > 0);  // phones show the counter only once you type
+}
+
+// phones get a short placeholder so the box stays one line
+const PHONE = window.matchMedia("(max-width: 600px)");
+function fitPlaceholder() {
+  textarea.placeholder = t(PHONE.matches ? "Say something to the fly…" : "Say something to the fly, e.g. here's some sugar water");
 }
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   if (sendMessage(textarea.value)) {
     textarea.value = "";
+    fitTextarea();
     updateCounter();
   }
 });
 
+// the box grows with what you type (up to ~6 lines), then scrolls inside
+function fitTextarea() {
+  textarea.style.height = "auto";
+  textarea.style.height = Math.min(textarea.scrollHeight + 2, 160) + "px";
+}
+
 textarea.addEventListener("input", () => {
   updateCounter();
+  fitTextarea();
   if (formError.textContent) formError.textContent = "";
 });
 
@@ -762,3 +858,6 @@ function addWelcome() {
 
 loadChannels();
 updateCounter();
+fitPlaceholder();
+fitTextarea();
+window.addEventListener("resize", () => { fitPlaceholder(); fitTextarea(); });

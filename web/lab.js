@@ -468,6 +468,7 @@ function setBusy(on) {
   runBtn.disabled = on;
   resetBtn.disabled = on;
   starterBtn.disabled = on;
+  $("import").disabled = on;
 }
 
 async function runExperiment() {
@@ -658,9 +659,55 @@ async function startFromStarter() {
   }
 }
 
+// import: a .zip made by Export (flybrain/memory_zip.py); this fly's memory is archived first
+const importBtn = $("import");
+const importFile = $("import-file");
+importBtn.addEventListener("click", () => { if (!busy) importFile.click(); });
+importFile.addEventListener("change", async () => {
+  const file = importFile.files[0];
+  importFile.value = "";
+  if (!file || busy) return;
+  if (!window.confirm(t("Load the memory in {f}? This fly's memory moves to the vault's Archive folder first.", { f: file.name }))) return;
+  setBusy(true);
+  try {
+    resetStatus.textContent = t("Loading the memory…");
+    resetStatus.title = "";
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const r = await fetch("/api/lab/import", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ zip: btoa(bin) }) });
+    if (!r.ok) {
+      resetStatus.textContent = t(await errorText(r));
+      return;
+    }
+    const out = await r.json();
+    resetStatus.textContent = t("Memory loaded. Old memory archived.");
+    resetStatus.title = String(out.archive || "");
+    await loadMemory();
+    if (typeof window.reloadAnswers === "function") window.reloadAnswers();
+  } catch (e) {
+    resetStatus.textContent = t("Could not reach the server.");
+  } finally {
+    setBusy(false);
+  }
+});
+
 renderPresets();
 updatePresetOptions();
 showStep(1, false);
 lookupOdor(csPlus);
 lookupOdor(csMinus);
 loadMemory();
+
+// phones: the Lab splits into three tabs (experiment / train answers / memory) so each is short;
+// the long guide starts folded. Wider screens show everything and ignore the tabs.
+if (window.matchMedia("(max-width: 600px)").matches) document.getElementById("lab-guide")?.removeAttribute("open");
+document.body.dataset.labView = "run";
+for (const b of document.querySelectorAll(".lab-views [data-view]")) {
+  b.addEventListener("click", () => {
+    document.body.dataset.labView = b.dataset.view;
+    for (const o of document.querySelectorAll(".lab-views [data-view]")) o.setAttribute("aria-pressed", String(o === b));
+    window.scrollTo({ top: document.querySelector(".lab-views").offsetTop - 8 });
+  });
+}
