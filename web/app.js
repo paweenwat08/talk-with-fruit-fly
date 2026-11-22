@@ -172,6 +172,7 @@ const BEHAVIOR_WORDS = {
 function tasteWhy(translation) {
   const fs = translation.feelings || [];
   const sends = (id, ch) => fs.some((f) => f.id === id && String(f.sends || "").startsWith(ch));
+  if (sends("good", "sugar") && sends("bad", "bitter")) return "Your words felt both nice and a bit mean: to a fly, that's sweet and bitter at once.";
   if (sends("good", "sugar") && !sends("sweet", "sugar")) return "It took your words as nice: to a fly, nice feels like a little sweet taste.";
   if (sends("bad", "bitter") && !sends("disgust", "bitter")) return "It took your words as mean: to a fly, mean feels like a bitter taste.";
   return null;
@@ -417,6 +418,13 @@ function fmtSigned(x) {
 }
 
 // one line per learned word found in the message (spec §9, chat integration)
+// what a remembered word means, in plain words (the PI numbers stay under Details)
+const MEMORY_WORDS = {
+  approach: "It remembers '{w}' from the Lab: it likes it.",
+  avoid: "It remembers '{w}' from the Lab: it stays away from it.",
+  neutral: "It remembers '{w}' from the Lab, but has no feeling about it.",
+};
+
 function memoryLines(memories) {
   const box = el("div", "memories");
   for (const m of memories) {
@@ -434,6 +442,13 @@ function answerBlock(a) {
   const word = el("p", "answer-word", t("The fly answers:") + " ");
   word.append(el("strong", null, a.winner));
   box.append(word, el("p", "answer-votes", t("{a} of {n} flies picked it", { a: votes, n })));
+  return box;
+}
+
+// the vote bars and how the answer was found: under Details
+function answerDetail(a) {
+  const box = el("div", "answer-detail");
+  const n = Number(a.n) || 0;
   const bars = el("ul", "answer-bars");
   bars.setAttribute("aria-hidden", "true");  // the line above says it in words
   for (const [opt, count] of Object.entries(a.counts || {})) {
@@ -459,10 +474,16 @@ function renderCard(response, card) {
   if (answer && answer.winner) {
     const panel = card.querySelector(":scope > .specimen");
     card.insertBefore(answerBlock(answer), panel ? panel.nextSibling : card.firstChild);
+    card.append(answerDetail(answer));
   }
   const memories = (response && response.memories) || [];
   if (memories.length) {
     const lines = memoryLines(memories);
+    const note = el("div", "memory-note");
+    for (const m of memories) note.append(el("p", null, t(MEMORY_WORDS[m.valence] || MEMORY_WORDS.neutral, { w: m.word })));
+    const summary = card.querySelector(":scope > .plain-summary");
+    if (summary) summary.after(note);
+    else card.append(note);
     const details = card.querySelector(":scope > .details");
     if (details) card.insertBefore(lines, details);
     else card.append(lines);
@@ -474,7 +495,7 @@ function renderCard(response, card) {
 // ---------- chat bubble: small fly avatar, short reply, the rest behind a hold menu ----------
 
 // What stays in the bubble; everything else waits under "Details" in the hold menu.
-const BUBBLE_KEEP = ".plain-summary, .answer-block, .status, .reason, .typing";
+const BUBBLE_KEEP = ".plain-summary, .answer-block, .memory-note, .status:not(.status-threshold), .reason, .typing";
 let holdHintShown = false;
 
 function toChat(card) {
@@ -683,7 +704,7 @@ function renderBody(response, card) {
   const active = (res.reading.behaviors || []).filter((b) => b.state !== "none");
   if (active.length === 0) {
     card.className = "card card-nothing";
-    card.append(el("p", "status", t("No behavior crossed the threshold.")));
+    card.append(el("p", "status status-threshold", t("No behavior crossed the threshold.")));
   } else {
     card.className = "card card-reading";
     for (const b of active) card.append(behaviorLine(b));

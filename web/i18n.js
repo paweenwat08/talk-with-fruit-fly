@@ -310,6 +310,11 @@ const TH = {
   "Refreshing the page clears the chat.": "รีเฟรชหน้าแล้วแชทจะหายไปนะ",
   "Copy text": "คัดลอกข้อความ",
   "Close": "ปิด",
+  "It remembers '{w}' from the Lab: it likes it.": "มันจำคำว่า '{w}' จากแล็บได้: มันชอบคำนี้",
+  "It remembers '{w}' from the Lab: it stays away from it.": "มันจำคำว่า '{w}' จากแล็บได้: มันหลีกเลี่ยงคำนี้",
+  "It remembers '{w}' from the Lab, but has no feeling about it.": "มันจำคำว่า '{w}' จากแล็บได้ แต่ไม่ได้รู้สึกอะไรกับคำนี้",
+  "Your words felt both nice and a bit mean: to a fly, that's sweet and bitter at once.":
+    "คำของคุณมีทั้งดีและไม่ดีปนกัน สำหรับแมลงวัน เหมือนได้ชิมหวานกับขมพร้อมกัน",
   "Export memory": "ส่งออกความจำ",
   "Import memory": "นำเข้าความจำ",
   "Load the memory in {f}? This fly's memory moves to the vault's Archive folder first.":
