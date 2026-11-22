@@ -8,6 +8,10 @@ wired like the brain of a real fruit fly (about 140,000 neurons, from the
 [FlyWire](https://flywire.ai) connectome). The fly answers with what its brain does: it reaches
 out to eat, cleans its antenna, jumps away, or leans back.
 
+| Chat (English or Thai) | See the brain |
+|---|---|
+| ![Chatting with the fly: sugar water makes it reach out to eat, a Thai message about a shadow makes it take off](docs/images/chat.jpg) | ![Replay of the 1,809 neurons that fired above rest, at their real positions in the fly brain](docs/images/brain-map.jpg) |
+
 > **ภาษาไทย:** คุยกับแมลงวันผลไม้จำลอง ที่ต่อสมองตามแผนผังเส้นประสาทจริงของแมลงวัน (ประมาณ
 > 140,000 เซลล์ จาก FlyWire) พิมพ์ไทยหรืออังกฤษได้ AI จะแปลข้อความเป็นสิ่งที่แมลงวันรับรู้ได้
 > เช่น รสหวาน น้ำ รสขม การสัมผัสหนวด หรือเงาที่พุ่งเข้าหา แล้วดูว่าสมองแมลงวันตอบสนองยังไง
