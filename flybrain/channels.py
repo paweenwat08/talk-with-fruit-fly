@@ -9,7 +9,7 @@ log = logging.getLogger(__name__)
 
 CHANNEL_KEYS = ("label", "emoji", "example", "meaning", "root_ids", "rates_hz", "citation")
 BEHAVIOR_KEYS = ("label", "region", "readout", "threshold_hz", "glow_full_hz", "citation")
-REGIONS = ("proboscis", "antennae", "wings")
+REGIONS = ("proboscis", "antennae", "wings", "legs")
 INTENSITIES = ("low", "med", "high")
 KEYWORD_LANGS = ("en", "th")
 

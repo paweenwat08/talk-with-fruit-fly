@@ -8,6 +8,7 @@ const REGION_TARGETS = {
   proboscis: ["proboscis"],
   antennae: ["antennae", "front-legs"],
   wings: ["wings", "legs"],
+  legs: ["legs"],
 };
 const ALL_TARGETS = ["proboscis", "antennae", "front-legs", "wings", "legs"];
 
@@ -183,6 +184,14 @@ const BEHAVIOR_WORDS = {
       med: ["It gets ready to fly away.", "It's about to take off!", "It wants to get away."],
       high: ["It jumps to fly away right now!", "Full panic: it takes off!"],
     },
+  },
+};
+
+BEHAVIOR_WORDS.backing = {
+  up: {
+    low: ["It starts to lean back.", "It shifts its weight backward a little."],
+    med: ["It backs away.", "It walks backward, away from it."],
+    high: ["It backs away fast!", "It scrambles backward!"],
   },
 };
 
