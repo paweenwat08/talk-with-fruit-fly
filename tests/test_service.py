@@ -360,3 +360,30 @@ def test_bitter_comparison_map_is_main_plan():
     import base64
     inputs = np.frombuffer(base64.b64decode(out["activity"]["inputs"]), "<u4")
     assert set(inputs) == {2, 4}  # sugar row 2 and bitter row 4: the main plan, not the comparison
+
+
+# -- every translator: a message with no sense is a voice (hearing) ----------------
+
+def _hearing_svc(plan):
+    cfg = _config()
+    cfg = with_feelings(Config(channels=dict(cfg.channels, hearing=_ch("hearing", 107)),
+                               behaviors=cfg.behaviors, disabled={}))
+    return FlyService(_weights(), cfg, SimSettings(), translate_fn=lambda t, c: plan, simulate_fn=Sim())
+
+
+def test_unmapped_from_ai_goes_to_hearing():
+    out = _hearing_svc(StimulusPlan([], "no sensory channel for this", source="qwen3:8b")).talk("มีแฟนมั้ย")
+    assert out["translation"]["channels"] == [{"id": "hearing", "intensity": "med"}]
+    assert out["translation"]["unmapped"] is None and out["translation"]["source"] == "qwen3:8b"
+    assert out["reading"] is not None
+
+
+def test_feelings_only_from_ai_also_hears():
+    out = _hearing_svc(StimulusPlan([], None, feelings=[("hunger", 85)], source="Claude")).talk("หิวข้าวมั้ย")
+    assert out["translation"]["channels"] == [{"id": "hearing", "intensity": "med"}]
+    assert [f["id"] for f in out["translation"]["feelings"]] == ["hunger", "voice"]
+
+
+def test_plan_with_a_sense_is_left_alone():
+    out = _hearing_svc(StimulusPlan([("sugar", "low")], None)).talk("honey")
+    assert out["translation"]["channels"] == [{"id": "sugar", "intensity": "low"}]

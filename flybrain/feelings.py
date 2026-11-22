@@ -3,6 +3,7 @@
 A translator names feelings with a strength (percent); this module checks them against the fixed
 list (config/feelings.yaml) and turns each into the sense it sends, if any. The fly never sees a
 feeling, only the senses derived here."""
+import dataclasses
 import math
 from pathlib import Path
 
@@ -20,7 +21,7 @@ TEACH_SIGNAL = {"good": "reward", "bad": "punishment"}  # feeling -> Lab teachin
 TEACH_PAIRINGS = {"low": 2, "med": 4, "high": 6}
 
 __all__ = ["Feeling", "MIN_SENT", "KEYWORD_PERCENT", "CHIP_PERCENT", "load_feelings", "clean", "level",
-           "to_channels", "for_channel", "describe"]
+           "to_channels", "for_channel", "hear_if_silent", "describe"]
 
 
 def load_feelings(path, channel_ids) -> dict[str, Feeling]:
@@ -87,6 +88,17 @@ def to_channels(felt, config: Config) -> list[tuple[str, str]]:
 
 def for_channel(config: Config, channel_id: str) -> str | None:
     return next((f.id for f in config.feelings.values() if f.channel == channel_id), None)
+
+
+def hear_if_silent(plan: StimulusPlan, config: Config, level: str = "med") -> StimulusPlan:
+    """Talking to the fly is sound at its antennae: a plan that sends no sense goes to hearing.
+    Runs after every translator, so AI and keyword translators behave the same."""
+    if plan.channels or "hearing" not in config.channels:
+        return plan
+    pct = KEYWORD_PERCENT if level == "med" else CHIP_PERCENT[level]
+    fid = for_channel(config, "hearing")
+    return dataclasses.replace(plan, channels=[("hearing", level)], unmapped=None,
+                               feelings=plan.feelings + ([(fid, pct)] if fid else []))
 
 
 def describe(plan: StimulusPlan, config: Config) -> list[dict]:
