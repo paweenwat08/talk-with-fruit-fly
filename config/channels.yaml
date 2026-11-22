@@ -366,3 +366,15 @@ behaviors:
     threshold_hz: 5
     glow_full_hz: 380
     citation: "data/raw/consolidated_cell_types.csv.gz rows with primary_type == 'DNp01' (additional_type(s) 'Giant_Fiber, GF'); no rows use primary_type 'GF' or 'Giant Fiber'."
+  backing:
+    label: Backing away (moonwalker)
+    region: legs
+    # Probe 2026-11-22 (10 trials, 1 s): baseline 0 Hz; looming high -> MDN mean 2.75 Hz; every other
+    # channel at any level <= 0.3 Hz. A weak signal: 2 Hz sits above all non-looming responses, and
+    # glow_full 30 Hz keeps the wording at "starts to lean back" for what the model actually shows.
+    readout:
+      - name: MDN (moonwalker, both sides)
+        root_ids: [720575940631082808, 720575940610236514, 720575940616026939, 720575940640331472]
+    threshold_hz: 2
+    glow_full_hz: 30
+    citation: "Bidaye et al. 2014 Science (moonwalker descending neurons drive backward walking); Sen et al. 2017 Curr Biol (MDN mediate visually evoked retreat). Root IDs: data/raw/flywire_annotations/Supplemental_file1_neuron_annotations.tsv rows with cell_type == 'MDN' (all 4)."

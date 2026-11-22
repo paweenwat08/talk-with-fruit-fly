@@ -1242,3 +1242,5 @@ a.ghost { display: inline-flex; align-items: center; text-decoration: none; }
 .memory-note p { margin: 4px 0 0; font-size: 0.875rem; color: var(--accent); }
 .answer-detail .answer-bars { margin-top: 4px; }
 .answer-detail .answer-how { font-size: 0.75rem; color: var(--muted); margin: 4px 0 0; }
+.adapt-note { margin: 4px 0 0; font-size: 0.8125rem; color: var(--muted); }
+.adapt-note::before { content: "↻ "; }

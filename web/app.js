@@ -8,6 +8,7 @@ const REGION_TARGETS = {
   proboscis: ["proboscis"],
   antennae: ["antennae", "front-legs"],
   wings: ["wings", "legs"],
+  legs: ["legs"],
 };
 const ALL_TARGETS = ["proboscis", "antennae", "front-legs", "wings", "legs"];
 
@@ -100,6 +101,11 @@ function applyBehaviors(svg, behaviors) {
     for (const name of targets) {
       const g = part(svg, name);
       if (!g) continue;
+      // two behaviors can share a part (escape and backing both light the legs): "none" never
+      // turns off a part another behavior lit, and the stronger glow wins
+      if (b.state === "none" && !g.classList.contains("region-none")) continue;
+      if (b.state === "up" && g.classList.contains("region-up") &&
+          Number(g.style.getPropertyValue("--glow")) >= (Number(b.glow) || 0)) continue;
       g.classList.remove("region-up", "region-suppressed", "region-none");
       g.dataset.behavior = b.id;
       if (b.state === "up") {
@@ -183,6 +189,14 @@ const BEHAVIOR_WORDS = {
       med: ["It gets ready to fly away.", "It's about to take off!", "It wants to get away."],
       high: ["It jumps to fly away right now!", "Full panic: it takes off!"],
     },
+  },
+};
+
+BEHAVIOR_WORDS.backing = {
+  up: {
+    low: ["It starts to lean back.", "It shifts its weight backward a little."],
+    med: ["It backs away.", "It walks backward, away from it."],
+    high: ["It backs away fast!", "It scrambles backward!"],
   },
 };
 
@@ -549,7 +563,7 @@ function renderCard(response, card) {
 // ---------- chat bubble: small fly avatar, short reply, the rest behind a hold menu ----------
 
 // What stays in the bubble; everything else waits under "Details" in the hold menu.
-const BUBBLE_KEEP = ".plain-summary, .answer-block, .memory-note, .status:not(.status-threshold), .reason, .typing";
+const BUBBLE_KEEP = ".plain-summary, .answer-block, .memory-note, .adapt-note, .status:not(.status-threshold), .reason, .typing";
 let holdHintShown = false;
 
 function toChat(card) {
@@ -750,6 +764,13 @@ function renderBody(response, card) {
   applyBehaviors(fly, res.reading.behaviors || []);
   const sent = (translation.channels || []).map((c) => c.id);
   card.append(plainSummary(res.reading.behaviors, sent.includes("hearing"), sent.includes("bitter"), tasteWhy(translation)));
+  // sensory adaptation (flybrain/service.py): a sense repeated within 2 minutes arrives weaker
+  const adapted = translation.adapted || [];
+  if (adapted.length) {
+    const names = adapted.map((a) => { const ch = channelById(a.id); return ch ? t(ch.label).toLowerCase() : a.id; });
+    card.append(el("p", "adapt-note", t("It's getting used to {s}: you sent it {n} times in the last 2 minutes, so it feels weaker.",
+      { s: names.join(t(" and ")), n: Math.max(...adapted.map((a) => a.repeats)) + 1 })));
+  }
   card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
     for (const n of res.notes) card.append(el("p", "note", t(n)));

@@ -91,7 +91,7 @@ def test_unmapped_skips_simulation():
     out = svc.talk("hi")
     assert len(sim.calls) == 1
     assert out["reading"] is None and out["sim_info"] is None and out["error"] is None
-    assert out["translation"] == {"channels": [], "unmapped": "blah", "source": None, "feelings": [], "words": []}
+    assert out["translation"] == {"channels": [], "unmapped": "blah", "source": None, "feelings": [], "words": [], "adapted": []}
 
 
 def test_cache_hit():
@@ -387,3 +387,62 @@ def test_feelings_only_from_ai_also_hears():
 def test_plan_with_a_sense_is_left_alone():
     out = _hearing_svc(StimulusPlan([("sugar", "low")], None)).talk("honey")
     assert out["translation"]["channels"] == [{"id": "sugar", "intensity": "low"}]
+
+
+# -- sensory adaptation: the same sense, repeated within a short window, arrives weaker -------
+
+class Clock:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+def _adapt_svc(clock):
+    return FlyService(_weights(), _config(), SimSettings(), simulate_fn=Sim(), clock=clock,
+                      translate_fn=lambda t, c: StimulusPlan([("sugar", "high")], None))
+
+
+def _sent(out):
+    return [(c["id"], c["intensity"]) for c in out["translation"]["channels"]]
+
+
+def test_repeating_a_sense_weakens_it():
+    clock = Clock()
+    svc = _adapt_svc(clock)
+    outs = []
+    for _ in range(5):
+        outs.append(svc.stimulate([("sugar", "high")]))
+        clock.t += 10
+    assert [_sent(o) for o in outs] == [[("sugar", "high")], [("sugar", "high")], [("sugar", "med")],
+                                        [("sugar", "med")], [("sugar", "low")]]
+    assert outs[0]["translation"]["adapted"] == []
+    assert outs[2]["translation"]["adapted"] == [{"id": "sugar", "from": "high", "to": "med", "repeats": 2}]
+
+
+def test_adaptation_recovers_after_a_pause():
+    clock = Clock()
+    svc = _adapt_svc(clock)
+    for _ in range(3):
+        svc.stimulate([("sugar", "high")])
+    clock.t += 121
+    assert _sent(svc.stimulate([("sugar", "high")])) == [("sugar", "high")]
+
+
+def test_adaptation_is_per_sense_and_applies_to_talk():
+    clock = Clock()
+    svc = _adapt_svc(clock)
+    svc.talk("honey")
+    svc.talk("honey")
+    assert _sent(svc.stimulate([("water", "high")])) == [("water", "high")]
+    assert _sent(svc.talk("honey")) == [("sugar", "med")]
+
+
+def test_floor_still_applies_after_adaptation():
+    clock = Clock()
+    svc = _adapt_svc(clock)
+    for _ in range(4):
+        out = svc.stimulate([("antenna_touch", "high")])
+    assert _sent(out) == [("antenna_touch", "high")]  # its floor: weaker input would not register
+    assert out["translation"]["adapted"] == []
