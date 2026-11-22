@@ -323,6 +323,9 @@ const TH = {
   "Memory": "ความจำ",
   "Say something to the fly…": "พูดอะไรกับแมลงวันก็ได้…",
   "Press and hold for more": "กดค้างเพื่อดูเพิ่ม",
+  "Right-click or press Enter for more": "คลิกขวาหรือกด Enter เพื่อดูเพิ่ม",
+  "Right-click a reply (or focus it and press Enter) to see its brain or details.":
+    "คลิกขวาที่ข้อความของแมลงวัน (หรือเลือกแล้วกด Enter) เพื่อดูสมองหรือรายละเอียด",
   "Press and hold a reply to see its brain or details.": "กดค้างที่ข้อความของแมลงวันเพื่อดูสมองหรือรายละเอียด",
   "The fly's brain, replayed": "สมองแมลงวัน เล่นซ้ำจากการจำลอง",
   "Close brain map": "ปิดแผนที่สมอง",

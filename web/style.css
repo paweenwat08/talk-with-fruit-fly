@@ -1217,3 +1217,20 @@ body.sheet-open { overflow: hidden; }
 }
 .memory-files { margin-top: 8px; }
 a.ghost { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* ---------- UX pass: tap sizes, menu icons, reduced motion ---------- */
+.msg-menu button { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.msg-menu .icon { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.welcome-lab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+@media (max-width: 600px) {
+  .tabs a { min-height: 44px; display: inline-flex; align-items: center; }
+  .send { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg-menu, .sheet, .sheet-backdrop { animation: none; }
+  .msg-fly > .card { transition: none; }
+}
+@media (max-width: 600px) {
+  /* the menu's own shadow doubles as a scrim, so the page behind it dims */
+  .msg-menu { box-shadow: var(--pop-shadow), 0 0 0 100vmax var(--overlay); }
+}
