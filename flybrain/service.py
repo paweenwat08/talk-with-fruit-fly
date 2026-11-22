@@ -58,6 +58,7 @@ class FlyService:
             plan = self._translate(message, self.config)
         except translator.TranslatorUnavailable:
             return self._response(StimulusPlan([], None), error="translator unavailable")
+        plan = feelings.hear_if_silent(plan, self.config)
         return self._run(apply_floors(self._teachable(plan, message), self.config))
 
     def stimulate(self, channels: list) -> dict:

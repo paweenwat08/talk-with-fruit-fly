@@ -58,7 +58,6 @@ def _thai_hits(text: str, words: list[tuple[str, str | None]]) -> set:
 
 
 MOOD = "feeling:"  # hit key for a feeling's own keywords (Good, Bad, Hunger), next to channel ids
-HEARING = "hearing"
 
 
 def translate(text: str, config: Config) -> StimulusPlan:
@@ -83,9 +82,7 @@ def translate(text: str, config: Config) -> StimulusPlan:
     sent = {cid for cid, _ in channels}
     channels += [(cid, lv) for cid, lv in feelings.to_channels(mood, config) if cid not in sent]
     felt += mood
-    if not channels and HEARING in config.channels:  # talking to the fly is sound at its antennae
-        channels = [(HEARING, level)]
-        felt += [(fid, pct)] if (fid := feelings.for_channel(config, HEARING)) else []
-    if not channels and not felt:
+    if not channels and not felt and "hearing" not in config.channels:
         return StimulusPlan(channels=[], unmapped=NO_CHANNEL, source=SOURCE)
-    return StimulusPlan(channels=channels, unmapped=None, source=FIXED, feelings=felt)
+    plan = StimulusPlan(channels=channels, unmapped=None, source=FIXED, feelings=felt)
+    return feelings.hear_if_silent(plan, config, level)
