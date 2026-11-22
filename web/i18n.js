@@ -309,6 +309,7 @@ const TH = {
     "มันรู้สึกว่าคำของคุณไม่ดี สำหรับแมลงวัน คำร้ายๆ เหมือนได้ชิมรสขม",
   "Refreshing the page clears the chat.": "รีเฟรชหน้าแล้วแชทจะหายไปนะ",
   "Copy text": "คัดลอกข้อความ",
+  "Close": "ปิด",
   "Press and hold for more": "กดค้างเพื่อดูเพิ่ม",
   "Press and hold a reply to see its brain or details.": "กดค้างที่ข้อความของแมลงวันเพื่อดูสมองหรือรายละเอียด",
   "The fly's brain, replayed": "สมองแมลงวัน เล่นซ้ำจากการจำลอง",

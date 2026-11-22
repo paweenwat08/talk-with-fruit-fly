@@ -123,6 +123,7 @@ function applyBehaviors(svg, behaviors) {
 // ---------- cards ----------
 
 function addUserBubble(text, kind, iconNode) {
+  document.body.classList.add("chatting");  // small screens fold the header away once you talk
   const row = el("div", "msg msg-user");
   const bubble = el("div", "bubble" + (kind === "stim" ? " bubble-stim" : ""), text);
   if (iconNode) bubble.prepend(iconNode, document.createTextNode(" "));
@@ -521,10 +522,7 @@ function openMenu(card, x, y) {
     menu.append(b);
   };
   if (card._activity) item(t("See the brain 🧠"), () => window.openBrainMap(card._activity, card));
-  if (card.querySelector(":scope > .more")) {
-    const open = card.classList.contains("expanded");
-    item(open ? t("Hide details") : t("Details") + " 📋", () => card.classList.toggle("expanded"));
-  }
+  if (card.querySelector(":scope > .more")) item(t("Details") + " 📋", () => openDetails(card));
   item(t("Copy text") + " ⧉", () => navigator.clipboard?.writeText(
     [...card.querySelectorAll(":scope > :not(.more)")].map((n) => n.innerText).join("\n")));
   document.body.append(menu);
@@ -535,6 +533,41 @@ function openMenu(card, x, y) {
   menu.style.left = left + "px";
   menu.style.top = top + "px";
   menu.querySelector("button").focus();
+}
+
+// Details open in a sheet with its own scroll (a bottom sheet on phones), so the chat
+// doesn't grow. The reply's .more block moves in and goes back on close, keeping its buttons.
+function openDetails(card) {
+  const more = card.querySelector(":scope > .more");
+  const backdrop = el("div", "sheet-backdrop");
+  const sheet = el("div", "sheet");
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", t("Details"));
+  const head = el("div", "sheet-head");
+  const close = el("button", "sheet-close", "✕");
+  close.type = "button";
+  close.setAttribute("aria-label", t("Close"));
+  const summary = card.querySelector(":scope > .plain-summary p");
+  head.append(el("strong", null, summary ? summary.textContent : t("Details")), close);
+  const body = el("div", "sheet-body");
+  body.append(more);
+  sheet.append(el("i", "sheet-grip"), head, body);
+  backdrop.append(sheet);
+  document.body.append(backdrop);
+  document.body.classList.add("sheet-open");
+  const done = () => {
+    card.append(more);
+    backdrop.remove();
+    document.body.classList.remove("sheet-open");
+    document.removeEventListener("keydown", onKey);
+    card.focus();
+  };
+  const onKey = (e) => { if (e.key === "Escape") done(); };
+  close.addEventListener("click", done);
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) done(); });
+  document.addEventListener("keydown", onKey);
+  close.focus();
 }
 
 function replyCard(target) {
@@ -719,12 +752,20 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   if (sendMessage(textarea.value)) {
     textarea.value = "";
+    fitTextarea();
     updateCounter();
   }
 });
 
+// the box grows with what you type (up to ~6 lines), then scrolls inside
+function fitTextarea() {
+  textarea.style.height = "auto";
+  textarea.style.height = Math.min(textarea.scrollHeight + 2, 160) + "px";
+}
+
 textarea.addEventListener("input", () => {
   updateCounter();
+  fitTextarea();
   if (formError.textContent) formError.textContent = "";
 });
 
@@ -774,3 +815,5 @@ function addWelcome() {
 
 loadChannels();
 updateCounter();
+fitTextarea();
+window.addEventListener("resize", fitTextarea);
