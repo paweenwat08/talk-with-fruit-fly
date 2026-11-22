@@ -1047,5 +1047,18 @@ body.map-open { overflow: hidden; }
 }
 .msg-menu button:hover, .msg-menu button:focus-visible { background: var(--accent-soft); outline: none; }
 @keyframes menu-in { from { opacity: 0; transform: scale(.96); } }
-.msg-welcome { justify-content: center; text-align: center; }
-.msg-welcome .examples { justify-content: center; align-items: center; }
+/* welcome: plain text in the middle of an empty chat, no box around it */
+.msg-welcome { justify-content: center; text-align: center; margin: auto 0; padding: 24px 0 8px; }
+.msg-welcome > .card-welcome {
+  max-width: 600px; width: 100%;
+  background: none; border: 0; border-radius: 0; overflow: visible;
+}
+.msg-welcome .welcome-body { padding: 0; }
+.msg-welcome h2 { font-size: 1.625rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+.msg-welcome .hint { margin: 0 0 20px; font-size: 0.9375rem; }
+.msg-welcome .examples {
+  flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 10px; margin: 0 auto 20px;
+}
+.msg-welcome .chip-example { transition: transform 160ms var(--ease), border-color 160ms; }
+.msg-welcome .chip-example:hover { transform: translateY(-1px); border-color: var(--accent); }
