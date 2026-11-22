@@ -1,4 +1,53 @@
-# talk-with-fruit-fly
+# talk-with-fruit-fly 🪰
+
+**Chat with a simulated fruit fly brain built from the real wiring map of a fly.**
+
+You type a message, in English or Thai. An AI turns it into what a fly can sense: sugar, water,
+bitter, a touch on the antenna, or a shadow coming closer. Those senses go into a computer model
+wired like the brain of a real fruit fly (about 140,000 neurons, from the
+[FlyWire](https://flywire.ai) connectome). The fly answers with what its brain does: it reaches
+out to eat, cleans its antenna, jumps away, or leans back.
+
+> **ภาษาไทย:** คุยกับแมลงวันผลไม้จำลอง ที่ต่อสมองตามแผนผังเส้นประสาทจริงของแมลงวัน (ประมาณ
+> 140,000 เซลล์ จาก FlyWire) พิมพ์ไทยหรืออังกฤษได้ AI จะแปลข้อความเป็นสิ่งที่แมลงวันรับรู้ได้
+> เช่น รสหวาน น้ำ รสขม การสัมผัสหนวด หรือเงาที่พุ่งเข้าหา แล้วดูว่าสมองแมลงวันตอบสนองยังไง
+> มีหน้า Lab ให้ลองสอนคำใหม่ แล้วดูว่าแมลงวันจำลอง 100 ตัวเลือกทางไหนในทางแยกรูปตัว T
+
+### What you can do
+
+- **Chat** and see the fly's reaction, with bars that show how strongly each sense arrived.
+- **See the brain:** a replay of the neurons that fired, drawn where they really sit in the fly's brain.
+- **Teach it words in the Lab:** pair a word with something good or bad, then watch 100 simulated
+  flies choose in a T-maze.
+- **Train it to answer:** up to 10 cue → answer pairs, for example หิว → กิน.
+
+### Honest notes
+
+- This is a **model of how the brain is wired**, not a recording of a living fly. It can't think or
+  understand words. It only reacts to the five senses above.
+- The chat uses a spiking model of the whole brain. The Lab's learning uses a simpler model of the
+  fly's memory centre (the mushroom body), wired from the same map. The whole-brain model didn't
+  pass the learning test, and `docs/superpowers/findings/` explains why.
+- "Getting used to it" (a sense repeated quickly arrives weaker) is a rule in the app, inspired by
+  real flies. It isn't part of the brain model.
+- **Made with AI.** I designed and directed this project, tested it and made the decisions. Most
+  of the code was written with [Claude Code](https://claude.com/claude-code).
+
+### What you need
+
+- A computer that runs Python 3.14 (Windows is tested), and a few GB of free space (the brain data alone is about 250 MB).
+- A free FlyWire Codex account, for downloading the connectome.
+- Optional: [Ollama](https://ollama.com), for free AI translation on your own computer (its
+  `qwen3:8b` model is about 5 GB). Without it, typed messages are matched by keywords.
+
+### Credits and licence
+
+- Brain data: FlyWire, FAFB v783 (Dorkenwald et al. 2024, *Nature*; Schlegel et al. 2024),
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). **Non-commercial use only.**
+  See [DATA_LICENSE.md](DATA_LICENSE.md) and [docs/dataset.md](docs/dataset.md).
+- Code: [MIT](LICENSE). The data licence still applies to anything built from the data.
+
+---
 
 ## Set up (fresh clone)
 

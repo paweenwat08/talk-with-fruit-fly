@@ -1244,3 +1244,8 @@ a.ghost { display: inline-flex; align-items: center; text-decoration: none; }
 .answer-detail .answer-how { font-size: 0.75rem; color: var(--muted); margin: 4px 0 0; }
 .adapt-note { margin: 4px 0 0; font-size: 0.8125rem; color: var(--muted); }
 .adapt-note::before { content: "↻ "; }
+
+/* ---------- guest mode: chat and fresh-fly experiments only ---------- */
+.guest #settings-open, .guest .memory-actions, .guest .memory-files, .guest .teach,
+.guest #answers, .guest .lab-views [data-view="answers"],
+.guest .fly-choice label:has(input[value="memory"]) { display: none !important; }

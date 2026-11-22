@@ -488,3 +488,44 @@ def test_import_route_rejects_bad_file(lclient, lab):
     r = lclient.post("/api/lab/import", json={"zip": "aGk="})
     assert r.status_code == 422 and r.json()["detail"] == "This isn't a fly memory file."
     assert lclient.post("/api/lab/import", json={"zip": "not base64!!"}).status_code == 422
+
+
+# -- guest mode: a friend can chat and run fresh Lab experiments, but change nothing --------
+
+@pytest.fixture
+def gclient(stub, lab):
+    return TestClient(api.create_app(stub, lab, guest=True))
+
+
+def test_mode_route(lclient, gclient):
+    assert lclient.get("/api/mode").json() == {"guest": False}
+    assert gclient.get("/api/mode").json() == {"guest": True}
+
+
+@pytest.mark.parametrize("method,path", [
+    ("get", "/api/settings"), ("post", "/api/settings"), ("post", "/api/settings/test"),
+    ("get", "/api/settings/ollama-models"), ("post", "/api/lab/reset"), ("post", "/api/lab/starter"),
+    ("post", "/api/lab/import"), ("get", "/api/lab/export"), ("post", "/api/lab/teach"),
+    ("post", "/api/lab/answers/train")])
+def test_guest_cannot_change_or_read_private_things(gclient, method, path):
+    r = getattr(gclient, method)(path, **({"json": {}} if method == "post" else {}))
+    assert r.status_code == 403 and r.json()["detail"] == "Not available in guest mode"
+
+
+def test_guest_can_chat_and_run_fresh_lab(gclient, lab):
+    assert gclient.post("/api/talk", json={"message": "hi"}).status_code == 200
+    body = {"preset": "appetitive", "cs_plus": "treat", "cs_minus": "tree"}
+    assert gclient.post("/api/lab/run", json={**body, "fly": "fresh"}).status_code == 200
+    r = gclient.post("/api/lab/run", json={**body, "fly": "memory"})
+    assert r.status_code == 403
+
+
+def test_guest_messages_are_rate_limited(stub, lab):
+    c = TestClient(api.create_app(stub, lab, guest=True))
+    codes = [c.post("/api/talk", json={"message": "hi"}).status_code for _ in range(api.GUEST_PER_MINUTE + 1)]
+    assert codes[:-1] == [200] * api.GUEST_PER_MINUTE and codes[-1] == 429
+
+
+def test_guest_mode_from_env(stub, lab, monkeypatch):
+    monkeypatch.setenv("FLYBRAIN_GUEST", "1")
+    assert TestClient(api.create_app(stub, lab)).get("/api/mode").json() == {"guest": True}

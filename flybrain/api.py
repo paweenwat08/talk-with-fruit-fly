@@ -3,11 +3,14 @@ import binascii
 import datetime
 import logging
 import os
+import threading
+import time
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -200,10 +203,26 @@ def _load_services():
         return service, None, str(e) or type(e).__name__
 
 
-def create_app(service=None, lab=None, lab_error: str | None = None, active=None) -> FastAPI:
+# Guest mode (FLYBRAIN_GUEST=1, scripts/run_guest.py): for sharing the app with a friend through a
+# tunnel. Guests chat and run fresh-fly Lab experiments; they can't see or change settings, and
+# can't change, export or replace this fly's memory. Simulations are capped per minute (one PC).
+GUEST_BLOCKED = ("/api/settings", "/api/lab/reset", "/api/lab/starter", "/api/lab/import",
+                 "/api/lab/export", "/api/lab/teach", "/api/lab/answers/train")
+GUEST_LIMITED = ("/api/talk", "/api/stimulate", "/api/lab/run")
+GUEST_PER_MINUTE = 12
+GUEST_NO = "Not available in guest mode"
+
+
+def _guest_env() -> bool:
+    return os.environ.get("FLYBRAIN_GUEST", "").strip().lower() in ("1", "true", "yes")
+
+
+def create_app(service=None, lab=None, lab_error: str | None = None, active=None,
+               guest: bool | None = None) -> FastAPI:
     """`active`: the ActiveTranslator behind the settings panel (default: the service's own, else
-    one built from the settings file)."""
+    one built from the settings file). `guest`: guest mode (default: FLYBRAIN_GUEST)."""
     from flybrain import settings
+    guest = _guest_env() if guest is None else guest
     if service is None:
         service, lab, lab_error = _load_services()
     if active is None:
@@ -211,6 +230,30 @@ def create_app(service=None, lab=None, lab_error: str | None = None, active=None
         if not isinstance(active, settings.ActiveTranslator):
             active = settings.active_from_settings()
     app = FastAPI(title="Talk with a fruit fly")
+    app.state.guest = guest
+
+    @app.get("/api/mode")
+    def mode():
+        return {"guest": guest}
+
+    if guest:
+        recent: list = []  # times of recent guest simulations (one PC, one queue)
+        recent_lock = threading.Lock()
+
+        @app.middleware("http")
+        async def guest_rules(request: Request, call_next):
+            path = request.url.path
+            if path.startswith(GUEST_BLOCKED):
+                return JSONResponse({"detail": GUEST_NO}, status_code=403)
+            if request.method == "POST" and path in GUEST_LIMITED:
+                now = time.monotonic()
+                with recent_lock:
+                    recent[:] = [t for t in recent if now - t < 60]
+                    if len(recent) >= GUEST_PER_MINUTE:
+                        return JSONResponse({"detail": "Too many messages. Wait a minute, then try again."},
+                                            status_code=429)
+                    recent.append(now)
+            return await call_next(request)
     _settings_routes(app, service, active)
 
     def memories_for(text: str) -> list:
@@ -290,7 +333,9 @@ def _lab_routes(app: FastAPI, lab) -> None:
     from flybrain.protocol import ProtocolRequest, SameWordError
 
     @app.post("/api/lab/run", dependencies=[Depends(_same_origin)])
-    def lab_run(body: LabRunRequest):
+    def lab_run(body: LabRunRequest, request: Request):
+        if request.app.state.guest and body.fly == "memory":
+            raise HTTPException(403, GUEST_NO)
         req = ProtocolRequest(body.preset, body.cs_plus, body.cs_minus, body.signal, body.mode,
                               body.pairings, body.extinction)
         try:

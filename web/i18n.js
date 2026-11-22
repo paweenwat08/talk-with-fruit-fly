@@ -516,3 +516,9 @@ function applyI18n(root) {
 })();
 
 applyI18n();
+
+// guest mode (server started with FLYBRAIN_GUEST=1): hide what a guest can't use (the server
+// refuses it anyway); the "guest" class on <html> drives style.css
+fetch("/api/mode").then((r) => r.json()).then((m) => {
+  if (m && m.guest) document.documentElement.classList.add("guest");
+}).catch(() => {});
