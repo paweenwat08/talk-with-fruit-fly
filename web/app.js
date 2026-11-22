@@ -563,7 +563,7 @@ function renderCard(response, card) {
 // ---------- chat bubble: small fly avatar, short reply, the rest behind a hold menu ----------
 
 // What stays in the bubble; everything else waits under "Details" in the hold menu.
-const BUBBLE_KEEP = ".plain-summary, .answer-block, .memory-note, .status:not(.status-threshold), .reason, .typing";
+const BUBBLE_KEEP = ".plain-summary, .answer-block, .memory-note, .adapt-note, .status:not(.status-threshold), .reason, .typing";
 let holdHintShown = false;
 
 function toChat(card) {
@@ -764,6 +764,13 @@ function renderBody(response, card) {
   applyBehaviors(fly, res.reading.behaviors || []);
   const sent = (translation.channels || []).map((c) => c.id);
   card.append(plainSummary(res.reading.behaviors, sent.includes("hearing"), sent.includes("bitter"), tasteWhy(translation)));
+  // sensory adaptation (flybrain/service.py): a sense repeated within 2 minutes arrives weaker
+  const adapted = translation.adapted || [];
+  if (adapted.length) {
+    const names = adapted.map((a) => { const ch = channelById(a.id); return ch ? t(ch.label).toLowerCase() : a.id; });
+    card.append(el("p", "adapt-note", t("It's getting used to {s}: you sent it {n} times in the last 2 minutes, so it feels weaker.",
+      { s: names.join(t(" and ")), n: Math.max(...adapted.map((a) => a.repeats)) + 1 })));
+  }
   card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
     for (const n of res.notes) card.append(el("p", "note", t(n)));

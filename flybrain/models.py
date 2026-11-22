@@ -86,6 +86,7 @@ class StimulusPlan:
     feelings: list = field(default_factory=list)  # [(feeling_id, percent 0-100)], strongest first
     feeling_words: dict = field(default_factory=dict)  # good/bad -> the word the AI says carries it
     words: list = field(default_factory=list)  # the message's words a person can teach (chat only)
+    adapted: list = field(default_factory=list)  # [{"id","from","to","repeats"}]: senses sent weaker (service)
 
 
 @dataclass

@@ -23,9 +23,22 @@ The manual steps the script runs: `scripts/download_codex.py connections`, `scri
 
 3. Open http://localhost:8000
 
+### What the fly can do
+
+Four behaviors are read from the brain model's descending and motor neurons (`config/channels.yaml`):
+feeding (MN9), antennal grooming (aDN1), escape takeoff (Giant Fiber) and backing away (MDN, the
+"moonwalker" neurons). Backing away is weak in this model: only a strong looming shadow drives MDN
+(about 3 Hz from 0 at rest; every other sense stays under 0.3 Hz), so its threshold is 2 Hz and the
+chat words it as "starts to lean back".
+
+**Getting used to it.** The brain model has no memory between messages. The app adds sensory
+adaptation at the input: a sense sent 2+ times within 2 minutes arrives one level weaker, 4+ times
+two levels weaker, and it recovers after a pause. The chat says when this happens. This is an app
+rule inspired by receptor adaptation in real flies, not a fitted model.
+
 ### Brain map
 
-Each chat card has a "See the brain 🧠" button: a replay of the neurons the simulation drove above rest, in 50 ms steps, at their real positions (front view). It needs the public FlyWire annotation table once (~32 MB, Schlegel et al. 2024): save
+Hold (or right-click) a reply and pick "See the brain": a replay of the neurons the simulation drove above rest, in 50 ms steps, at their real positions (front view). It needs the public FlyWire annotation table once (~32 MB, Schlegel et al. 2024): save
 https://raw.githubusercontent.com/flyconnectome/flywire_annotations/main/supplemental_files/Supplemental_file1_neuron_annotations.tsv
 as `data/raw/flywire_annotations/Supplemental_file1_neuron_annotations.tsv` (git-ignored). The server builds `data/processed/brain_map.bin` from it on first use (or run `.venv/Scripts/python scripts/build_brain_map.py`). Without it, the button is hidden. See `docs/dataset.md` for the source and licence note.
 

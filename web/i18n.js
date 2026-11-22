@@ -112,6 +112,9 @@ const TH = {
   "It heard your voice and stayed still.": "มันได้ยินเสียงคุณ แต่อยู่นิ่งๆ",
   "Its antennae picked up your voice, but nothing more.": "หนวดของมันรับเสียงคุณได้ แต่ไม่มีอะไรเกิดขึ้นต่อ",
   "It just stays still.": "มันอยู่นิ่งๆ",
+  " and ": "และ",
+  "It's getting used to {s}: you sent it {n} times in the last 2 minutes, so it feels weaker.":
+    "มันเริ่มชินกับ{s}แล้ว: คุณส่งมา {n} ครั้งใน 2 นาที เลยรู้สึกเบาลง",
   "Backing away (moonwalker)": "ถอยหลังหนี (moonwalker)",
   "It starts to lean back.": "มันเริ่มเอนตัวถอยหลัง",
   "It shifts its weight backward a little.": "มันขยับตัวถอยหลังนิดหน่อย",
