@@ -664,3 +664,8 @@ showStep(1, false);
 lookupOdor(csPlus);
 lookupOdor(csMinus);
 loadMemory();
+
+// phones: start with the long guide and the memory panel folded, so the experiment is in view
+if (window.matchMedia("(max-width: 600px)").matches) {
+  for (const id of ["lab-guide", "memory"]) document.getElementById(id)?.removeAttribute("open");
+}
