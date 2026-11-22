@@ -519,6 +519,8 @@ applyI18n();
 
 // guest mode (server started with FLYBRAIN_GUEST=1): hide what a guest can't use (the server
 // refuses it anyway); the "guest" class on <html> drives style.css
+// no-lab mode (FLYBRAIN_NO_LAB=1, a hosted server): the "no-lab" class hides every Lab link
 fetch("/api/mode").then((r) => r.json()).then((m) => {
   if (m && m.guest) document.documentElement.classList.add("guest");
+  if (m && m.lab === false) document.documentElement.classList.add("no-lab");
 }).catch(() => {});

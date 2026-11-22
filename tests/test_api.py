@@ -498,8 +498,8 @@ def gclient(stub, lab):
 
 
 def test_mode_route(lclient, gclient):
-    assert lclient.get("/api/mode").json() == {"guest": False}
-    assert gclient.get("/api/mode").json() == {"guest": True}
+    assert lclient.get("/api/mode").json() == {"guest": False, "lab": True}
+    assert gclient.get("/api/mode").json() == {"guest": True, "lab": True}
 
 
 @pytest.mark.parametrize("method,path", [
@@ -510,6 +510,14 @@ def test_mode_route(lclient, gclient):
 def test_guest_cannot_change_or_read_private_things(gclient, method, path):
     r = getattr(gclient, method)(path, **({"json": {}} if method == "post" else {}))
     assert r.status_code == 403 and r.json()["detail"] == "Not available in guest mode"
+
+
+def test_guest_server_has_no_settings_routes(gclient, lclient):
+    """Not just blocked: a guest server never registers them, so no path trick can reach them."""
+    def settings_paths(client):
+        return [r.path for r in client.app.routes if getattr(r, "path", "").startswith("/api/settings")]
+    assert settings_paths(gclient) == []
+    assert "/api/settings" in settings_paths(lclient)
 
 
 def test_guest_can_chat_and_run_fresh_lab(gclient, lab):
@@ -528,4 +536,18 @@ def test_guest_messages_are_rate_limited(stub, lab):
 
 def test_guest_mode_from_env(stub, lab, monkeypatch):
     monkeypatch.setenv("FLYBRAIN_GUEST", "1")
-    assert TestClient(api.create_app(stub, lab)).get("/api/mode").json() == {"guest": True}
+    assert TestClient(api.create_app(stub, lab)).get("/api/mode").json() == {"guest": True, "lab": True}
+
+
+# -- hosted server without the Lab (FLYBRAIN_NO_LAB=1): chat only ---------------------------
+
+def test_no_lab_refuses_lab_routes_and_page_but_chat_works(stub, lab, monkeypatch):
+    monkeypatch.setenv("FLYBRAIN_NO_LAB", "1")
+    c = TestClient(api.create_app(stub, lab, guest=True), follow_redirects=False)
+    assert c.get("/api/mode").json() == {"guest": True, "lab": False}
+    body = {"preset": "appetitive", "cs_plus": "treat", "cs_minus": "tree", "fly": "fresh"}
+    for r in (c.post("/api/lab/run", json=body), c.get("/api/lab/memory"), c.get("/api/lab/answers")):
+        assert r.status_code == 403 and r.json()["detail"] == api.LAB_OFF
+    r = c.get("/lab.html")
+    assert r.status_code == 302 and r.headers["location"] == "/"
+    assert c.post("/api/talk", json={"message": "hi"}).status_code == 200

@@ -1249,3 +1249,5 @@ a.ghost { display: inline-flex; align-items: center; text-decoration: none; }
 .guest #settings-open, .guest .memory-actions, .guest .memory-files, .guest .teach,
 .guest #answers, .guest .lab-views [data-view="answers"],
 .guest .fly-choice label:has(input[value="memory"]) { display: none !important; }
+/* no-lab mode (a hosted server): chat only */
+.no-lab .tabs, .no-lab .welcome-lab { display: none !important; }
