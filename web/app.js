@@ -165,7 +165,18 @@ const BEHAVIOR_WORDS = {
 // `heard`: the plan sent the hearing channel, so a still fly still got the message.
 // `bitter`: bitter was sent. Bitter taste has no movement of its own (it only holds back
 // feeding), so a still fly that tasted bitter is said not to like it rather than "no reaction".
-function plainSummary(behaviors, heard, bitter) {
+// `why`: a line saying a Good/Bad feeling was sent as a taste, so a greeting that ends in
+// "It wants to eat" makes sense (a fly has no sense for kind words; Good reaches it as sugar).
+// Good/Bad sent as a taste, with no real taste word (sweet/disgust) in the message
+function tasteWhy(translation) {
+  const fs = translation.feelings || [];
+  const sends = (id, ch) => fs.some((f) => f.id === id && String(f.sends || "").startsWith(ch));
+  if (sends("good", "sugar") && !sends("sweet", "sugar")) return "It took your words as nice: to a fly, nice feels like a little sweet taste.";
+  if (sends("bad", "bitter") && !sends("disgust", "bitter")) return "It took your words as mean: to a fly, mean feels like a bitter taste.";
+  return null;
+}
+
+function plainSummary(behaviors, heard, bitter, why) {
   const box = el("div", "plain-summary");
   const active = (behaviors || []).filter((b) => b.state !== "none");
   const lines = active.map((b) => t((BEHAVIOR_WORDS[b.id] && BEHAVIOR_WORDS[b.id][b.state]) ||
@@ -173,6 +184,7 @@ function plainSummary(behaviors, heard, bitter) {
   const none = bitter ? "It doesn't like that: bitter holds back eating, but there's no movement to see."
     : heard ? "The fly heard you, but didn't move." : "No visible reaction.";
   box.append(el("p", null, lines.length ? lines.join(" ") : t(none)));
+  if (why) box.append(el("p", "plain-why", t(why)));
   return box;
 }
 
@@ -615,7 +627,7 @@ function renderBody(response, card) {
 
   applyBehaviors(fly, res.reading.behaviors || []);
   const sent = (translation.channels || []).map((c) => c.id);
-  card.append(plainSummary(res.reading.behaviors, sent.includes("hearing"), sent.includes("bitter")));
+  card.append(plainSummary(res.reading.behaviors, sent.includes("hearing"), sent.includes("bitter"), tasteWhy(translation)));
   card.append(translationChips(translation));
   if (res.notes && res.notes.length) {
     for (const n of res.notes) card.append(el("p", "note", t(n)));

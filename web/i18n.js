@@ -303,6 +303,11 @@ const TH = {
   // ---------- brain map ----------
   "See the brain 🧠": "ดูสมอง 🧠",
   "Hide details": "ซ่อนรายละเอียด",
+  "It took your words as nice: to a fly, nice feels like a little sweet taste.":
+    "มันรู้สึกว่าคำของคุณดี สำหรับแมลงวัน คำดีๆ เหมือนได้ชิมของหวานนิดๆ",
+  "It took your words as mean: to a fly, mean feels like a bitter taste.":
+    "มันรู้สึกว่าคำของคุณไม่ดี สำหรับแมลงวัน คำร้ายๆ เหมือนได้ชิมรสขม",
+  "Refreshing the page clears the chat.": "รีเฟรชหน้าแล้วแชทจะหายไปนะ",
   "Copy text": "คัดลอกข้อความ",
   "Press and hold for more": "กดค้างเพื่อดูเพิ่ม",
   "Press and hold a reply to see its brain or details.": "กดค้างที่ข้อความของแมลงวันเพื่อดูสมองหรือรายละเอียด",

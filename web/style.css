@@ -1062,3 +1062,5 @@ body.map-open { overflow: hidden; }
 }
 .msg-welcome .chip-example { transition: transform 160ms var(--ease), border-color 160ms; }
 .msg-welcome .chip-example:hover { transform: translateY(-1px); border-color: var(--accent); }
+.plain-summary p.plain-why { margin: 4px 0 0; font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+.composer > .composer-note { background: none; border: 0; margin: 0 0 6px; text-align: center; font-size: 0.75rem; color: var(--faint); }
