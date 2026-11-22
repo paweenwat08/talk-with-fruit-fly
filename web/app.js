@@ -745,7 +745,15 @@ function stimulate(ch) {
 // ---------- wiring ----------
 
 function updateCounter() {
-  counter.textContent = [...textarea.value].length + " / " + MAX_LEN;
+  const n = [...textarea.value].length;
+  counter.textContent = n + " / " + MAX_LEN;
+  form.classList.toggle("typed", n > 0);  // phones show the counter only once you type
+}
+
+// phones get a short placeholder so the box stays one line
+const PHONE = window.matchMedia("(max-width: 600px)");
+function fitPlaceholder() {
+  textarea.placeholder = t(PHONE.matches ? "Say something to the fly…" : "Say something to the fly, e.g. here's some sugar water");
 }
 
 form.addEventListener("submit", (e) => {
@@ -815,5 +823,6 @@ function addWelcome() {
 
 loadChannels();
 updateCounter();
+fitPlaceholder();
 fitTextarea();
-window.addEventListener("resize", fitTextarea);
+window.addEventListener("resize", () => { fitPlaceholder(); fitTextarea(); });

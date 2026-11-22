@@ -1145,3 +1145,14 @@ body.sheet-open { overflow: hidden; }
     padding-bottom: env(safe-area-inset-bottom); animation: sheet-up 220ms var(--ease); }
   .sheet-grip { display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); margin: 8px auto 0; }
 }
+
+@media (max-width: 600px) {
+  /* message box: one row, box and Send side by side */
+  .talk-form { align-items: center; padding: 4px 6px 4px 10px; }
+  .talk-form textarea { min-height: 40px; padding: 9px 4px; }
+  .talk-form textarea::placeholder { font-size: 0.875rem; }
+  .talk-form:not(.typed) .form-hint:has(.form-error:empty) { display: none; }
+  .send { min-height: 36px; padding: 0 16px; font-size: 0.875rem; }
+  .foot { font-size: 0.6875rem; line-height: 1.4; padding-bottom: 16px; }
+  .foot p { margin: 2px 0; }
+}

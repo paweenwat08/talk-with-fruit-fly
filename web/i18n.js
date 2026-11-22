@@ -310,6 +310,7 @@ const TH = {
   "Refreshing the page clears the chat.": "รีเฟรชหน้าแล้วแชทจะหายไปนะ",
   "Copy text": "คัดลอกข้อความ",
   "Close": "ปิด",
+  "Say something to the fly…": "พูดอะไรกับแมลงวันก็ได้…",
   "Press and hold for more": "กดค้างเพื่อดูเพิ่ม",
   "Press and hold a reply to see its brain or details.": "กดค้างที่ข้อความของแมลงวันเพื่อดูสมองหรือรายละเอียด",
   "The fly's brain, replayed": "สมองแมลงวัน เล่นซ้ำจากการจำลอง",
