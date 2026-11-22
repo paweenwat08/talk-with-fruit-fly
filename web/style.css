@@ -1215,3 +1215,5 @@ body.sheet-open { overflow: hidden; }
   .preset-card:not(:has(input:checked)) .preset-text { display: none; }
   .preset-card { padding: 9px 12px; }
 }
+.memory-files { margin-top: 8px; }
+a.ghost { display: inline-flex; align-items: center; text-decoration: none; }
