@@ -581,7 +581,6 @@ function renderBody(response, card) {
     const reason = String(res.error);
     card.append(el("p", "status status-error",
       t("Something went wrong: {r}", { r: t(reason) + (/[.!?…]$/.test(reason) || LANG === "th" ? "" : ".") })));
-    card.append(el("p", "hint", t("The channel chips below the thread still work: they stimulate the brain directly, without the AI translator.")));
     fly.setAttribute("aria-label", "Fly illustration: no result");
     panel.querySelector(".spec-live").textContent = t("No result");
     return card;

@@ -643,7 +643,7 @@ body.map-open { overflow: hidden; }
   align-items: end;
   padding: 0 10px 8px;
   border-top: 0 !important;
-  border-radius: 0 0 22px 22px;
+  border-radius: 22px;
 }
 
 .talk-form textarea {
@@ -970,17 +970,7 @@ body.map-open { overflow: hidden; }
 /* ---------- chat bubbles (message-app layout) ---------- */
 
 /* zones: the conversation is its own panel between the header and the composer */
-.thread {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 20px 16px;
-  margin-top: 12px;
-  gap: 10px;
-  width: calc(100% - 32px);
-  min-height: 50vh;
-}
-@media (max-width: 600px) { .thread { width: calc(100% - 16px); padding: 14px 10px; } }
+.thread { gap: 10px; }
 .hero { padding-top: 8px; }
 
 .msg-fly { align-items: flex-end; gap: 8px; }
@@ -991,19 +981,18 @@ body.map-open { overflow: hidden; }
 .specimen.avatar {
   flex: none;
   width: 56px; height: 56px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  overflow: hidden;
   display: grid; place-items: center;
-  background-size: 8px 8px;
+  background: none;
+  border: 0;
 }
+.specimen.avatar::after { display: none; }
 .specimen.avatar .spec-bar, .specimen.avatar .spec-scale { display: none; }
-.specimen.avatar .fly { width: 150%; max-width: none; margin: 0; transform: translateX(4%); }
+.specimen.avatar .fly { width: 100%; max-width: none; margin: 0; }
 .card-welcome { max-width: min(78%, 520px); }
 
 /* the reply bubble */
 .msg-fly > .card:not(.card-welcome) {
-  background: var(--specimen);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 20px 20px 20px 6px;
   padding: 10px 0;
