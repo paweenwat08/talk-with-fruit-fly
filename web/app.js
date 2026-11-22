@@ -749,9 +749,7 @@ async function loadChannels() {
 function addWelcome() {
   const card = newCard();
   card.className = "card card-welcome";
-  const fly = makeFly();
-  fly.setAttribute("aria-label", "Fly illustration: waiting for you");
-  card.append(specimen(fly, "Waiting for you"));
+  card.parentElement.className = "msg msg-welcome";  // a note in the middle of the chat, not a fly reply
   const body = el("div", "welcome-body");
   body.append(el("h2", null, t("Say hi to the fly")),
     el("p", "hint", t("Tap a message to start, or type your own below.")),
@@ -760,8 +758,6 @@ function addWelcome() {
   lab.href = "lab.html";
   body.append(lab);
   card.append(body);
-  card.parentElement.prepend(card.querySelector(":scope > .specimen"));
-  card.parentElement.firstChild.classList.add("avatar");
 }
 
 loadChannels();

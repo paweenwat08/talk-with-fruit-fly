@@ -1047,3 +1047,5 @@ body.map-open { overflow: hidden; }
 }
 .msg-menu button:hover, .msg-menu button:focus-visible { background: var(--accent-soft); outline: none; }
 @keyframes menu-in { from { opacity: 0; transform: scale(.96); } }
+.msg-welcome { justify-content: center; text-align: center; }
+.msg-welcome .examples { justify-content: center; align-items: center; }
