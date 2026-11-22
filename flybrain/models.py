@@ -34,7 +34,7 @@ class Channel:
 class Behavior:
     id: str
     label: str
-    region: str  # proboscis | antennae | wings
+    region: str  # proboscis | antennae | wings | legs
     readout: list  # [{"name": str, "root_ids": list[int]}]
     threshold_hz: float
     glow_full_hz: float

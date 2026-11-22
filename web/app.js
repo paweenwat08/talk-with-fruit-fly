@@ -101,6 +101,11 @@ function applyBehaviors(svg, behaviors) {
     for (const name of targets) {
       const g = part(svg, name);
       if (!g) continue;
+      // two behaviors can share a part (escape and backing both light the legs): "none" never
+      // turns off a part another behavior lit, and the stronger glow wins
+      if (b.state === "none" && !g.classList.contains("region-none")) continue;
+      if (b.state === "up" && g.classList.contains("region-up") &&
+          Number(g.style.getPropertyValue("--glow")) >= (Number(b.glow) || 0)) continue;
       g.classList.remove("region-up", "region-suppressed", "region-none");
       g.dataset.behavior = b.id;
       if (b.state === "up") {
