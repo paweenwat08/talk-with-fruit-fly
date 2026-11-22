@@ -64,10 +64,16 @@
     '<div class="drawer-head"><h2 id="settings-title">' + t("Settings") + '</h2>' +
     '<button type="button" class="icon-btn" id="settings-close" aria-label="' + t("Close settings") + '">' + X + "</button></div>" +
     '<form id="settings-form" class="drawer-body" novalidate>' +
-    '<p class="active-line" aria-live="polite">' + t("Currently using:") + ' <strong id="settings-active">…</strong></p>' +
-    '<fieldset><legend>' + t("Translate with") + '</legend><div class="seg">' + choices() + "</div>" +
-    '<p class="choice-help" id="tr-help"></p></fieldset>' +
-    '<p class="field-error" id="s-translator-err"></p>' +
+    // language lives here too (on phones it is the only place: the nav button is hidden there)
+    '<fieldset class="set-card"><legend>' + t("Language") + '</legend><div class="seg seg-2" role="group">' +
+    '<button type="button" class="seg-item" data-lang="th" lang="th" aria-pressed="' + (LANG === "th") + '">ไทย</button>' +
+    '<button type="button" class="seg-item" data-lang="en" lang="en" aria-pressed="' + (LANG !== "th") + '">English</button>' +
+    "</div></fieldset>" +
+    '<fieldset class="set-card"><legend>' + t("Translate with") + '</legend>' +
+    '<p class="active-line" aria-live="polite"><i class="live-dot" aria-hidden="true"></i>' + t("Currently using:") + ' <strong id="settings-active">…</strong></p>' +
+    '<div class="seg">' + choices() + "</div>" +
+    '<p class="choice-help" id="tr-help"></p>' +
+    '<p class="field-error" id="s-translator-err"></p></fieldset>' +
     '<section data-for="ollama" aria-labelledby="s-ollama-title"><h3 id="s-ollama-title">' + t("Ollama (local)") + '</h3>' +
     '<div class="field"><label for="s-ollama_model">' + t("Model") + '</label><div class="field-row">' +
     '<select id="s-ollama_model" name="ollama_model" aria-describedby="s-ollama-status s-ollama_model-err"></select>' +
@@ -100,6 +106,13 @@
   document.body.append(backdrop, drawer);
 
   const $ = (sel) => drawer.querySelector(sel);
+  for (const b of drawer.querySelectorAll("[data-lang]")) {
+    b.addEventListener("click", () => {
+      if (b.dataset.lang === LANG) return;
+      try { localStorage.setItem("fly-lang", b.dataset.lang); } catch (e) { /* stays as it is */ }
+      location.reload();
+    });
+  }
   const form = $("#settings-form");
   const statusEl = $("#settings-status");
   const activeEl = $("#settings-active");
