@@ -665,7 +665,14 @@ lookupOdor(csPlus);
 lookupOdor(csMinus);
 loadMemory();
 
-// phones: start with the long guide and the memory panel folded, so the experiment is in view
-if (window.matchMedia("(max-width: 600px)").matches) {
-  for (const id of ["lab-guide", "memory"]) document.getElementById(id)?.removeAttribute("open");
+// phones: the Lab splits into three tabs (experiment / train answers / memory) so each is short;
+// the long guide starts folded. Wider screens show everything and ignore the tabs.
+if (window.matchMedia("(max-width: 600px)").matches) document.getElementById("lab-guide")?.removeAttribute("open");
+document.body.dataset.labView = "run";
+for (const b of document.querySelectorAll(".lab-views [data-view]")) {
+  b.addEventListener("click", () => {
+    document.body.dataset.labView = b.dataset.view;
+    for (const o of document.querySelectorAll(".lab-views [data-view]")) o.setAttribute("aria-pressed", String(o === b));
+    window.scrollTo({ top: document.querySelector(".lab-views").offsetTop - 8 });
+  });
 }

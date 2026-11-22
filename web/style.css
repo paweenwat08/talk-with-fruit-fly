@@ -1188,3 +1188,30 @@ body.sheet-open { overflow: hidden; }
   .answers-panel { margin: 12px 10px 0; padding: 14px 12px; border-radius: 16px; font-size: 0.875rem; }
   .answers-panel h2 { font-size: 1.0625rem; }
 }
+
+/* Lab tabs: phones only */
+.lab-views { display: none; }
+@media (max-width: 600px) {
+  .lab .lede { display: none; }
+  .lab-views {
+    position: sticky; top: 64px; z-index: 15;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px;
+    margin: 12px 10px 0; padding: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--pill);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .25);
+  }
+  .lab-views button {
+    min-height: 36px; border: 0; border-radius: var(--pill); background: none;
+    font: inherit; font-size: 0.8125rem; font-weight: 500; color: var(--muted); cursor: pointer;
+  }
+  .lab-views button[aria-pressed="true"] { background: var(--btn); color: var(--on-btn); font-weight: 600; }
+  body:not([data-lab-view="run"]) .lab-main,
+  body:not([data-lab-view="answers"]) .answers-panel,
+  body:not([data-lab-view="memory"]) .memory-panel { display: none; }
+  body[data-lab-view="answers"] .lab-layout { display: none; }
+  .memory-panel > details > summary { pointer-events: none; }
+  .memory-panel > details > summary::marker, .memory-panel > details > summary::-webkit-details-marker { display: none; }
+  /* experiment cards: only the chosen one keeps its description */
+  .preset-card:not(:has(input:checked)) .preset-text { display: none; }
+  .preset-card { padding: 9px 12px; }
+}
