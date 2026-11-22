@@ -146,9 +146,11 @@ function showThinking(card, text) {
   const fly = makeFly();
   fly.setAttribute("aria-label", "Fly illustration: waiting for the simulation");
   card.append(specimen(fly, "Simulating…"));
-  const status = el("p", "status");
-  status.append(el("span", "dots", ""), document.createTextNode(t(text)));
-  card.append(status);
+  // a chat "typing…" bubble: three bouncing dots; the step is for screen readers
+  const typing = el("p", "typing");
+  typing.append(el("i"), el("i"), el("i"), el("span", "sr-only", t(text)));
+  card.append(typing);
+  toChat(card);
 }
 
 // ---------- plain-words summary ----------
@@ -439,14 +441,7 @@ function answerBlock(a) {
 function renderCard(response, card) {
   card = renderBody(response, card);
   const activity = response && !response.error && response.activity;
-  if (activity && !window.brainMapUnavailable && typeof window.openBrainMap === "function") {
-    const btn = el("button", "ghost map-btn", t("See the brain 🧠"));
-    btn.type = "button";
-    btn.addEventListener("click", () => window.openBrainMap(activity, btn));
-    const summary = card.querySelector(":scope > .plain-summary");
-    if (summary) summary.after(btn);
-    else card.append(btn);
-  }
+  card._activity = activity && !window.brainMapUnavailable && typeof window.openBrainMap === "function" ? activity : null;
   const answer = response && !response.error && response.answer;
   if (answer && answer.winner) {
     const panel = card.querySelector(":scope > .specimen");
@@ -459,8 +454,116 @@ function renderCard(response, card) {
     if (details) card.insertBefore(lines, details);
     else card.append(lines);
   }
+  toChat(card);
   return card;
 }
+
+// ---------- chat bubble: small fly avatar, short reply, the rest behind a hold menu ----------
+
+// What stays in the bubble; everything else waits under "Details" in the hold menu.
+const BUBBLE_KEEP = ".plain-summary, .answer-block, .status, .reason, .typing";
+let holdHintShown = false;
+
+function toChat(card) {
+  const row = card.parentElement;
+  row.querySelector(":scope > .specimen")?.remove();
+  const panel = card.querySelector(":scope > .specimen");
+  if (panel) {
+    panel.classList.add("avatar");
+    row.prepend(panel);
+  }
+  if (card.classList.contains("card-thinking")) return;
+  const more = el("div", "more");
+  for (const child of [...card.children]) if (!child.matches(BUBBLE_KEEP)) more.append(child);
+  if (more.children.length) card.append(more);
+  card.tabIndex = 0;
+  card.setAttribute("aria-haspopup", "menu");
+  card.title = t("Press and hold for more");
+  if (!holdHintShown) {
+    holdHintShown = true;
+    row.after(el("p", "hold-hint", t("Press and hold a reply to see its brain or details.")));
+  }
+}
+
+let menu = null;
+
+function closeMenu() {
+  if (!menu) return;
+  const opener = menu._card;
+  menu.remove();
+  menu = null;
+  opener?.classList.remove("held");
+}
+
+function openMenu(card, x, y) {
+  closeMenu();
+  menu = el("div", "msg-menu");
+  menu.setAttribute("role", "menu");
+  menu._card = card;
+  card.classList.add("held");
+  const item = (label, fn) => {
+    const b = el("button", null, label);
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    b.addEventListener("click", () => { closeMenu(); fn(); });
+    menu.append(b);
+  };
+  if (card._activity) item(t("See the brain 🧠"), () => window.openBrainMap(card._activity, card));
+  if (card.querySelector(":scope > .more")) {
+    const open = card.classList.contains("expanded");
+    item(open ? t("Hide details") : t("Details") + " 📋", () => card.classList.toggle("expanded"));
+  }
+  item(t("Copy text") + " ⧉", () => navigator.clipboard?.writeText(
+    [...card.querySelectorAll(":scope > :not(.more)")].map((n) => n.innerText).join("\n")));
+  document.body.append(menu);
+  const r = card.getBoundingClientRect();
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  const left = Math.min(Math.max(8, x ?? r.left), window.innerWidth - w - 8);
+  const top = (y ?? r.bottom) + h + 8 > window.innerHeight ? Math.max(8, (y ?? r.top) - h - 8) : (y ?? r.bottom) + 8;
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
+  menu.querySelector("button").focus();
+}
+
+function replyCard(target) {
+  const card = target.closest?.(".msg-fly > .card");
+  return card && !card.classList.contains("card-thinking") && !card.classList.contains("card-welcome") ? card : null;
+}
+
+let hold = null;
+thread.addEventListener("pointerdown", (e) => {
+  const card = replyCard(e.target);
+  if (!card || e.button !== 0 || e.target.closest("button, a, input, summary, select")) return;
+  card.classList.add("pressing");
+  hold = { card, x: e.clientX, y: e.clientY,
+    timer: setTimeout(() => { card.classList.remove("pressing"); hold.fired = true; openMenu(card, hold.x, hold.y); }, 450) };
+});
+const endHold = (e) => {
+  if (!hold) return;
+  if (e.type === "pointermove" && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 10) return;
+  clearTimeout(hold.timer);
+  hold.card.classList.remove("pressing");
+  hold = null;
+};
+for (const ev of ["pointerup", "pointercancel", "pointermove"]) thread.addEventListener(ev, endHold);
+thread.addEventListener("contextmenu", (e) => {
+  const card = replyCard(e.target);
+  if (!card) return;
+  e.preventDefault();
+  if (!menu) openMenu(card, e.clientX, e.clientY);
+});
+thread.addEventListener("keydown", (e) => {
+  const card = replyCard(e.target);
+  if (card && e.target === card && (e.key === "Enter" || e.key === " " || e.key === "ContextMenu")) {
+    e.preventDefault();
+    openMenu(card);
+  }
+});
+document.addEventListener("pointerdown", (e) => { if (menu && !menu.contains(e.target)) closeMenu(); }, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && menu) { const c = menu._card; closeMenu(); c.focus(); }
+});
+window.addEventListener("scroll", closeMenu, { passive: true });
 
 function renderBody(response, card) {
   if (!card) card = newCard();
@@ -658,6 +761,8 @@ function addWelcome() {
   lab.href = "lab.html";
   body.append(lab);
   card.append(body);
+  card.parentElement.prepend(card.querySelector(":scope > .specimen"));
+  card.parentElement.firstChild.classList.add("avatar");
 }
 
 loadChannels();
