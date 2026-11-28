@@ -14,11 +14,58 @@ channels:
     emoji: "🍬"
     example: "Here's a drop of sugar water"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [sugar, sweet, candy, candies, honey, juice, syrup, dessert, cake, sugary, banana, apple, mango,
-           grape, peach, strawberry, berries, ripe fruit, wine, beer, cookie, chocolate,
-           ice cream, sweets, food, eat, snack, treat, nectar, soda]
-      th: [น้ำตาล, หวาน, ขนม, น้ำผึ้ง, ผลไม้, เงาะ, กิน, อาหาร, ไวน์, เบียร์, ช็อกโกแลต, ไอศกรีม, เค้ก,
-           กล้วย, มะม่วง]
+      en: [
+        sugar, sweet, sweetness, sugary, sweetened,
+        sucrose, glucose, fructose, maltose,
+        honey, syrup, maple syrup, corn syrup,
+        molasses, nectar, flower nectar,
+        candy, candies, sweets, lollipop,
+        gummy, gummies, marshmallow, caramel,
+        toffee, chocolate, milk chocolate,
+        dark chocolate, white chocolate,
+        dessert, cake, cupcake, cheesecake,
+        brownie, cookie, cookies, biscuit,
+        donut, doughnut, muffin, pancake,
+        waffle, pudding, custard, ice cream,
+        gelato, sorbet, jelly, jam, marmalade,
+        pastry, tart, pie, macaron, churros,
+        banana, apple, mango, grape, peach,
+        strawberry, blueberry, raspberry,
+        blackberry, cherry, watermelon, melon,
+        pineapple, papaya, orange, tangerine,
+        lychee, rambutan, longan, durian,
+        jackfruit, dragon fruit, passion fruit,
+        pear, plum, fig, date,
+        ripe fruit, sweet fruit, juicy fruit,
+        overripe, sweet snack, treat,
+        confectionery, cotton candy, fudge,
+        praline, nougat
+      ]
+      th: [
+        น้ำตาล, หวาน, ความหวาน, รสหวาน,
+        น้ำตาลทราย, น้ำตาลทรายแดง, น้ำตาลทรายขาว,
+        กลูโคส, ฟรุกโตส, ซูโครส,
+        น้ำผึ้ง, น้ำเชื่อม, ไซรัป, กากน้ำตาล,
+        น้ำหวานดอกไม้, น้ำหวาน,
+        ขนม, ขนมหวาน, ลูกอม, ลูกกวาด,
+        เยลลี่, กัมมี่, มาร์ชเมลโล่,
+        คาราเมล, ทอฟฟี่, ช็อกโกแลต,
+        สายไหม, เค้ก, คัพเค้ก, ชีสเค้ก,
+        บราวนี่, คุกกี้, บิสกิต, โดนัท,
+        มัฟฟิน, แพนเค้ก, วาฟเฟิล,
+        พุดดิ้ง, คัสตาร์ด, ไอศกรีม,
+        เจลาโต้, ซอร์เบต์, แยม, พาย,
+        ทาร์ต, มาการอง, ชูโรส,
+        กล้วย, แอปเปิล, มะม่วง, องุ่น,
+        พีช, สตรอว์เบอร์รี, บลูเบอร์รี,
+        ราสป์เบอร์รี, เชอร์รี, แตงโม,
+        สับปะรด, มะละกอ, ส้ม, ลิ้นจี่,
+        เงาะ, ลำไย, ทุเรียน, ขนุน,
+        แก้วมังกร, เสาวรส, ลูกแพร์,
+        มังคุด, น้อยหน่า, อินทผลัม,
+        ผลไม้สุก, ผลไม้หวาน, ผลไม้ฉ่ำน้ำ,
+        ขนมกินเล่น
+      ]
     meaning: "Sweet taste on the proboscis: labellar sugar-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940624963786, 720575940630233916, 720575940637568838, 720575940638202345,
@@ -34,8 +81,27 @@ channels:
     emoji: "💧"
     example: "Have a sip of plain water"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [water, drink, wet, thirsty, sip, rain, raining, splash, puddle, dew, bath, shower]
-      th: [น้ำ, ดื่ม, เปียก, ฝน, หิวน้ำ, กินน้ำ]
+      en: en: [
+        water, drink, drinking, thirsty, thirst, sip,
+        gulp, swallow, wet, moisture, damp, rain,
+        raining, splash, puddle, dew, droplet, drops,
+        bath, shower, freshwater, tap water,
+        drinking water, plain water, bottled water,
+        mineral water, sparkling water, water drop,
+        water bowl, water pool, lick, licking,
+        wash, rinse, soaked, dripping, hydration,
+        hydrate, quench, quenched, refreshing
+      ]
+      th: [
+        น้ำ, น้ำเปล่า, น้ำดื่ม, ดื่ม, กินน้ำ,
+        หิวน้ำ, กระหายน้ำ, จิบ, ซด, กลืน,
+        เปียก, ชื้น, ฝน, ฝนตก, น้ำฝน,
+        หยดน้ำ, น้ำกระเซ็น, แอ่งน้ำ, น้ำค้าง,
+        อาบน้ำ, ฝักบัว, น้ำประปา, น้ำสะอาด,
+        น้ำแร่, น้ำแร่มีฟอง, ถ้วยน้ำ, ชามน้ำ,
+        เลียน้ำ, ล้าง, บ้วน, เปียกโชก,
+        ดับกระหาย, สดชื่น
+      ] 
     meaning: "Water taste on the proboscis: labellar water-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940612950568, 720575940631898285, 720575940606002609, 720575940612579053,
@@ -51,10 +117,43 @@ channels:
     emoji: "🍋"
     example: "This tastes bitter and nasty"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [bitter, coffee, yuck, yucky, gross, medicine, quinine, rotten, spoiled, poison, poisonous,
-           disgusting, nasty, eww, sour, lemon, soap]
-      th: [ขม, กินยา, ทานยา, ยาเม็ด, ยาน้ำ, ยาขม, กาแฟ, เน่า, บูด, ยาพิษ, พิษ, เปรี้ยว, มะนาว, แหวะ,
-           ขยะแขยง, สบู่]
+      en: [
+        bitter, bitterness, bitter taste, bitter flavor,
+        coffee, black coffee, espresso, unsweetened cocoa,
+        dark chocolate, tonic water, bitter melon,
+        grapefruit, bitter herbs, bitter gourd,
+        quinine, medicine, medication, pill, pills,
+        tablet, tablets, capsule, capsules, syrup medicine,
+        medicinal, drug, herbal medicine,
+        rotten, spoiled, stale, rancid, decayed,
+        fermented, moldy, mold, foul taste,
+        poison, poisonous, toxic, toxin,
+        disgusting, nasty, gross, yuck, yucky,
+        eww, ew, ugh, bleh, nasty taste,
+        soap, soapy, detergent, chemical taste,
+        sour, lemon, lime, grapefruit,
+        unpleasant, awful, terrible, nasty flavor,
+        foul, repulsive, revolting, disgusting taste
+      ]
+      th: [
+        ขม, ความขม, รสขม, ขมมาก, ขมปี๋,
+        กาแฟ, กาแฟดำ, เอสเปรสโซ, โกโก้ไม่หวาน,
+        ดาร์กช็อกโกแลต, มะระ, สะเดา,
+        สมุนไพรรสขม, บอระเพ็ด, ฟ้าทะลายโจร,
+        ควินิน, กินยา, ทานยา, ยาเม็ด,
+        ยาน้ำ, ยาขม, ยาแคปซูล, ยาสมุนไพร,
+        ยารักษาโรค, ยา, ยาแก้ปวด,
+        เน่า, บูด, เสีย, เหม็นหืน, เหม็นเน่า,
+        อาหารเสีย, อาหารเน่า, ขึ้นรา, รา,
+        หมัก, รสชาติผิดปกติ,
+        ยาพิษ, พิษ, สารพิษ, สารเคมี,
+        ขยะแขยง, น่าขยะแขยง, แหวะ,
+        อี๋, ยี้, แหวะมาก, น่ารังเกียจ,
+        สบู่, รสสบู่, น้ำยาล้างจาน,
+        เปรี้ยว, มะนาว, เลมอน,
+        รสชาติแย่, รสชาติไม่ดี, รสชาติประหลาด,
+        ไม่น่ากิน, ไม่อร่อย, รสฝาด
+      ]
     meaning: "Bitter taste on the proboscis: labellar bitter-sensing gustatory receptor neurons (right side)"
     root_ids: [
       720575940621778381, 720575940602353632, 720575940617094208, 720575940619197093,
@@ -72,9 +171,46 @@ channels:
     emoji: "🌬️"
     example: "I'm blowing on your antennae"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [antenna, antennae, touch, poke, pokes, blow, blowing, wind, tickle, pet, stroke, pat, rub,
-           brush, tap, nudge, push, hug, kiss, breeze, fan]
-      th: [หนวด, จับ, แตะ, เป่า, ลม, ลูบ, สัมผัส, กอด, พัด, สะกิด, จิ้ม]
+      en: [
+        antenna, antennae, antennal, touch, touching,
+        touched, contact, physical contact,
+        poke, pokes, poking, pointed, prod, prodding,
+        tap, tapping, tapped, pat, patting,
+        tickle, tickling, tickled,
+        pet, petting, stroke, stroking, rub, rubbing,
+        brush, brushing, brushed, scratch, scratching,
+        nudge, nudging, push, pushing, pull, pulling,
+        bump, bumping, knock, knocking,
+        press, pressing, squeeze, squeezing,
+        blow, blowing, breeze, wind, windy,
+        airflow, air flow, air current, gust,
+        fan, fanning, waft, wafting,
+        flutter, fluttering, vibration, vibrating,
+        shake, shaking, tremble, trembling,
+        movement, moving, wiggle, wiggling,
+        antenna movement, antenna touch,
+        gentle touch, light touch, soft touch,
+        hug, hugging, kiss, kissing,
+        brush against, rub against, tap on
+      ]
+      th: [
+        หนวด, หนวดแมลงวัน, หนวดแมลง,
+        จับ, แตะ, สัมผัส, แตะเบาๆ, สัมผัสเบาๆ,
+        สะกิด, จิ้ม, จิ้มเบาๆ, เขี่ย,
+        แตะหนวด, จับหนวด, ลูบหนวด,
+        ลูบ, ลูบเบาๆ, เกา, ถู, ขัด,
+        ปัด, ปัดผ่าน, ตบเบาๆ, เคาะ,
+        กด, บีบ, ผลัก, ดัน, ดึง,
+        ชน, กระแทก, กระทบ,
+        เป่า, เป่าลม, ลม, ลมพัด,
+        สายลม, ลมอ่อนๆ, ลมแรง,
+        พัด, พัดลม, กระแสลม, ลมกระโชก,
+        โบก, โบกมือ, สั่น, สั่นสะเทือน,
+        กระเพื่อม, ขยับ, เคลื่อนไหว,
+        ขยับหนวด, หนวดสั่น, หนวดกระดิก,
+        กระดิก, ดิ้น, สะบัด,
+        กอด, จูบ, แตะตัว, สัมผัสตัว
+      ]
     meaning: "Touch or wind on the antennae: Johnston's organ mechanosensory neurons (JO-CE, JO-F, JO-D/m) used for antennal grooming"
     root_ids: [
       720575940619341105, 720575940630122015, 720575940611061526, 720575940615848788,
@@ -124,10 +260,67 @@ channels:
     emoji: "🌑"
     example: "A big shadow is coming at you!"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [shadow, swat, swatter, fly swatter, danger, predator, bird, coming at you, here comes, incoming,
-           approaching, watch out, look out, attack, run away, spider, wasp, frog, lizard, gecko,
-           monster, boo, chase, chasing, catch, scary, hunt, trap, behind you]
-      th: [เงา, ตบ, อันตราย, นก, ไม้ตีแมลงวัน, ระวัง, แมงมุม, จิ้งจก, ตุ๊กแก, กบ, ผี, ไล่, หนีไป]
+      en: [
+        shadow, shadows, dark shadow, large shadow,
+        big shadow, moving shadow, looming,
+        looming object, approaching object,
+        overhead shadow, silhouette, shade,
+        swat, swatter, fly swatter, hit,
+        danger, dangerous, threat, threatening,
+        predator, prey, attacker, enemy,
+        bird, birds, eagle, hawk, crow,
+        spider, wasp, hornet, bee, dragonfly,
+        frog, toad, lizard, gecko, bat,
+        monster, creature, animal,
+        coming at you, coming closer, getting closer,
+        here comes, incoming, approaching, approaching fast,
+        moving toward you, getting bigger, growing larger,
+        getting bigger, closing in, rushing toward,
+        flying toward, falling toward, descending,
+        watch out, look out, beware, careful,
+        attention, alert, danger ahead,
+        attack, attacking, strike, striking,
+        chase, chasing, hunting, hunt,
+        catch, catching, grab, grabbing,
+        trap, trapped, escape, escaping,
+        run, run away, flee, fleeing,
+        hide, hiding, dodge, dodging,
+        avoid, avoiding, duck, ducking,
+        behind you, above you, over your head,
+        scary, frightening, terrifying, startled,
+        frightened, startled, boo, sudden movement,
+        sudden shadow, fast movement, looming threat
+      ]
+      th: [
+        เงา, เงาดำ, เงาใหญ่, เงาขนาดใหญ่,
+        เงาที่เคลื่อนที่, เงาที่กำลังเข้ามา,
+        เงาที่กำลังใกล้เข้ามา, เงาบัง,
+        ภาพเงา, ความมืด,
+        ภัย, อันตราย, ภัยคุกคาม, สิ่งคุกคาม,
+        นักล่า, ผู้ล่า, ศัตรู, ผู้โจมตี,
+        นก, เหยี่ยว, อินทรี, อีกา,
+        แมงมุม, ต่อ, แตน, ผึ้ง, แมลงปอ,
+        กบ, คางคก, กิ้งก่า, จิ้งจก, ตุ๊กแก,
+        ค้างคาว, สัตว์ประหลาด, ปีศาจ, ผี,
+        กำลังเข้ามา, เข้ามาใกล้, ใกล้เข้ามา,
+        กำลังพุ่งเข้ามา, พุ่งเข้าหา,
+        กำลังบินเข้ามา, กำลังบินเข้าหา,
+        กำลังขยายใหญ่ขึ้น, ใหญ่ขึ้นเรื่อยๆ,
+        กำลังเคลื่อนที่เข้าหา, กำลังตกลงมา,
+        กำลังเข้าประชิด, เข้ามาใกล้มากขึ้น,
+        ระวัง, ระวังตัว, ดูข้างหน้า,
+        ดูข้างบน, ระวังข้างหลัง, คอยดู,
+        โจมตี, จู่โจม, พุ่งชน, ไล่ล่า,
+        ไล่, ไล่ตาม, ตามจับ, จับ,
+        ดักจับ, กับดัก, หนี, หนีไป,
+        วิ่งหนี, หลบหนี, ซ่อน, หลบ,
+        หลบหลีก, หลบตัว, หมอบ,
+        อยู่ข้างหลัง, อยู่เหนือหัว, อยู่ด้านบน,
+        น่ากลัว, ตกใจ, ทำให้ตกใจ,
+        สะดุ้ง, ผวา, ตกใจกลัว,
+        ไม้ตีแมลงวัน, ไม้ตบแมลงวัน,
+        ตบ, ตี, ฟาด, เตะ, ต่อย
+      ]
     meaning: "A dark object rapidly approaching: LPLC2 and LC4 looming-sensitive visual projection neurons (both sides)"
     root_ids: [
       720575940603989420, 720575940605825666, 720575940606126438, 720575940606217138,
@@ -221,9 +414,56 @@ channels:
     emoji: "👂"
     example: "Hello little fly, can you hear me?"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: [hello, hi, hey, hiya, name, talk, talking, speak, say, sing, singing, song, listen, hear,
-           voice, shout, shouting, yell, scream]
-      th: [สวัสดี, หวัดดี, ชื่อ, คุย, พูด, ร้องเพลง, เพลง, ฟัง, ได้ยิน, เสียง, ตะโกน]
+      en: [
+        hello, hi, hey, hiya, greetings, goodbye, bye,
+        name, talk, talking, conversation, chat, chatting,
+        speak, speaking, speaker, say, saying, tell, telling,
+        ask, asking, answer, answering, reply, replying,
+        voice, human voice, speech, spoken, speaking,
+        sound, sounds, noise, noises,
+        listen, listening, hear, hearing, heard,
+        call, calling, shout, shouting, yell, yelling,
+        scream, screaming, whisper, whispering,
+        sing, singing, song, songs, singer,
+        hum, humming, laugh, laughing, giggle,
+        cry, crying, cheer, cheering,
+        loud, louder, loud noise, quiet, silence,
+        music, melody, rhythm, beat, sound wave,
+        clap, clapping, snap, snapping,
+        knock, knocking, bang, banging,
+        tap, tapping, ring, ringing,
+        buzz, buzzing, beep, beeping,
+        whistle, whistling, alarm, bell,
+        horn, siren, microphone, audio,
+        recording, announcement, shouting loudly,
+        call out, speak up, say hello,
+        good morning, good night, how are you,
+        come here, hey you, over here
+      ]
+      th: [
+        สวัสดี, หวัดดี, ฮัลโหล, ดีจ้า,
+        ลาก่อน, บ๊ายบาย, ชื่อ, เรียกชื่อ,
+        คุย, สนทนา, พูด, บอก, เล่า,
+        ถาม, ตอบ, ตอบกลับ, สนทนากัน,
+        เสียง, เสียงพูด, เสียงคน, เสียงมนุษย์,
+        เสียงพูดคุย, เสียงสนทนา, เสียงดัง,
+        เสียงเบา, เสียงรบกวน, เสียงแปลก,
+        ฟัง, ตั้งใจฟัง, ได้ยิน, ไม่ได้ยิน,
+        เรียก, เรียกหา, ตะโกน, ร้องตะโกน,
+        โวยวาย, กรีดร้อง, กระซิบ,
+        ร้องเพลง, เพลง, นักร้อง, ฮัมเพลง,
+        หัวเราะ, หัวเราะคิกคัก, ร้องไห้,
+        เชียร์, ปรบมือ, ตบมือ, ดีดนิ้ว,
+        เคาะ, ทุบ, กระแทก, ตี,
+        กริ่ง, เสียงกริ่ง, เสียงโทรศัพท์,
+        เสียงนาฬิกา, เสียงเตือน, เสียงนกหวีด,
+        เสียงแตร, เสียงไซเรน, เสียงระฆัง,
+        เสียงบี๊บ, เสียงหึ่ง, เสียงดนตรี,
+        ดนตรี, ทำนอง, จังหวะ, ไมโครโฟน,
+        บันทึกเสียง, ประกาศ, เรียกมานี่,
+        มานี่, เฮ้, นี่แน่ะ, สวัสดีตอนเช้า,
+        ราตรีสวัสดิ์, เป็นอย่างไรบ้าง
+      ]
     meaning: "Sound at the antennae: Johnston's organ auditory neurons JO-A and JO-B (near-field sound, e.g. courtship song)"
     root_ids: [
       720575940606612937, 720575940607059122, 720575940607208114, 720575940607367125,
@@ -335,7 +575,11 @@ channels:
 # Thai words that contain a keyword but mean something else (น้ำใจ "kindness" holds น้ำ "water",
 # กลม "round" holds ลม "wind", ผีเสื้อ "butterfly" holds ผี "ghost"). The keyword translator consumes them first and maps them to nothing.
 keyword_guards:
-  th: [น้ำใจ, น้ำหนัก, น้ำเสียง, น้ำตา, กลม, ผีเสื้อ]
+  th: [
+      น้ำใจ, น้ำหนัก, น้ำเสียง, น้ำตา, น้ำมัน,
+      น้ำพริก, น้ำปลา, น้ำตก, กลม, กลมกลืน,
+      กลมเกลียว, ลมปาก, ลมพิษ, ลมปราณ, ผีเสื้อ,
+      ผีพนัน, ผีเข้า, ผีหลอก]
 
 behaviors:
   feeding:
