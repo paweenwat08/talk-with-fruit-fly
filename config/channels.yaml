@@ -81,7 +81,7 @@ channels:
     emoji: "💧"
     example: "Have a sip of plain water"
     keywords:  # keyword translator (flybrain/translators/keyword.py)
-      en: en: [
+      en: [
         water, drink, drinking, thirsty, thirst, sip,
         gulp, swallow, wet, moisture, damp, rain,
         raining, splash, puddle, dew, droplet, drops,
@@ -319,7 +319,7 @@ channels:
         น่ากลัว, ตกใจ, ทำให้ตกใจ,
         สะดุ้ง, ผวา, ตกใจกลัว,
         ไม้ตีแมลงวัน, ไม้ตบแมลงวัน,
-        ตบ, ตี, ฟาด, เตะ, ต่อย
+        ตบ, ตี, ฟาด, เตะ, ต่อย, กระทืบ
       ]
     meaning: "A dark object rapidly approaching: LPLC2 and LC4 looming-sensitive visual projection neurons (both sides)"
     root_ids: [
