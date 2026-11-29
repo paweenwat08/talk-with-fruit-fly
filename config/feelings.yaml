@@ -53,3 +53,17 @@ feelings:
     keywords:
       en: [hungry, starving, hunger]
       th: [หิว]
+  - id: happy
+    label: Happy
+    meaning: feeling or showing pleasure, joy, or contentment, as well as being lucky or suitable in a given situation
+    channel: null
+    keywords:
+      en: [happy, joyful, excited, delighted, cheerful]
+      th: [มีความสุข, ดีใจ, สุขใจ, ร่าเริง, ตื่นเต้น]
+  - id: sad
+    label: Sad
+    meaning: unhappy, sorrowful, or experiencing grief, as well as causing unhappiness or describing something unfortunate or poor in quality
+    channel: null
+    keywords:
+      en: [sad, unhappy, sorrowful, disappointed, lonely]
+      th: [เศร้า, เสียใจ, หดหู่, ผิดหวัง, เหงา]
