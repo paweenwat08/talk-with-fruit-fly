@@ -3,6 +3,11 @@
 # this yet" and never sent. `meaning` is given to the AI translators to choose with.
 # Percent -> level (flybrain/feelings.py): under 15 not sent, 15-39 low, 40-69 med, 70-100 high.
 # `max_level` (optional) caps the level a feeling sends: Good and Bad send only a little sugar/bitter.
+
+# 1 December 2026 - Paweenwat
+# some feelings are modeled to allow AI to analyze the feelings and intentions of messages
+# more accurately and efficiently.
+
 feelings:
   - id: sweet
     label: Sweet craving
@@ -35,8 +40,10 @@ feelings:
     max_level: low
     keywords:  # keyword translator only; AI translators choose by `meaning`
       en: [good, love, cute, nice, great, well done, thank, thanks, beautiful, pretty, friend, happy,
-           yay, awesome, smart, clever, best]
-      th: [ดี, รัก, น่ารัก, เก่ง, ขอบคุณ, ชอบ, เพื่อน, สวย, ดีใจ]
+           yay, awesome, smart, clever, best, sweet, lovely, adorable, cool, amazing, wonderful,
+           proud, hug, pat, pet, buddy, pal, kiss, kind, gentle, handsome, bravo, super, fantastic]
+      th: [ดี, รัก, น่ารัก, เก่ง, ขอบคุณ, ชอบ, เพื่อน, สวย, ดีใจ, เยี่ยม, สุดยอด, หล่อ, ใจดี, 
+           น่าเอ็นดู, ตะมุตะมิ, ปลื้ม, ยินดี, กอด, ลูบหัว, เอาใจช่วย, เก่งมาก, น่าชม, วิเศษ, เพอร์เฟกต์, เลิฟ]
   - id: bad
     label: Bad
     meaning: unpleasant, sad or harmful in general
@@ -44,12 +51,39 @@ feelings:
     max_level: low
     keywords:
       en: [bad, hate, stupid, ugly, go away, get lost, shut up, annoying, sad, angry, mad, kill, die,
-           hurt, pain, sick, cry, naughty]
-      th: [เกลียด, แย่, ไม่ดี, โง่, น่าเกลียด, ไปให้พ้น, เศร้า, เสียใจ, โกรธ, ตาย, เจ็บ, ป่วย, ร้องไห้]
+           hurt, pain, sick, cry, naughty, dumb, idiot, useless, gross, disgusting, awful, terrible,
+           horrible, worst, evil, mean, cruel, hit, slap, smash, crush, swat, squash, bug, pest,
+           shoo, leave, boring, sucks, trash, garbage, loser, pathetic, lonely, upset, depressed]
+      th: [เกลียด, แย่, ไม่ดี, โง่, น่าเกลียด, ไปให้พ้น, เศร้า, เสียใจ, โกรธ, ตาย, เจ็บ, ป่วย, ร้องไห้,
+           น่ารำคาญ, ไร้ประโยชน์, ห่วย, กาก, ขยะ, น่าขยะแขยง, ทุเรศ, เหม็น, สกปรก, ตี, ตบ, บี้, ฆ่า, 
+           ไล่, ชิ่ว, ไปไกลๆ, หุบปาก, น่าเบื่อ, เซ็ง, เหงา, น้อยใจ, ท้อ, ซึม, หดหู่, ดื้อ, นิสัยไม่ดี, เลว, ชั่ว]
   - id: hunger
     label: Hunger
     meaning: being hungry or starving
     channel: null
     keywords:
-      en: [hungry, starving, hunger]
-      th: [หิว]
+      en: [hungry, starving, hunger, famished, crave, craving, appetite, eat, eating, food, meal,
+           snack, dinner, lunch, breakfast, supper, feast, feed, feeding, yummy, tasty, delicious,
+           starve, empty stomach, tummy, bite, chew]
+      th: [หิว, หิวข้าว, อยากกิน, กิน, กินข้าว, ของกิน, อาหาร, ท้องร้อง, หิวโหย, หิวจัง, 
+           หาไรกิน, หาของกิน, มื้อเช้า, มื้อเที่ยง, มื้อเย็น, ขนม, อร่อย, น่ากิน, ป้อน, เติมพลัง, ไส้กิ่ว, แสบท้อง]
+  - id: happy
+    label: Happy
+    meaning: feeling or showing pleasure, joy, or contentment, as well as being lucky or suitable in a given situation
+    channel: null
+    keywords:
+      en: [happy, joyful, excited, delighted, cheerful, glad, thrilled, yay, fun, enjoy, bliss,
+           lucky, fortune, fortunate, smile, smiling, laugh, laughing, haha, hehe, lol, woohoo,
+           hooray, awesome, wonderful, pleased, content, celebration, celebrate, merry, jolly]
+      th: [มีความสุข, ดีใจ, สุขใจ, ร่าเริง, ตื่นเต้น, สนุก, ยินดี, แฮปปี้, ชอบใจ, ปลื้ม, 
+           โชคดี, เฮง, ปัง, ยิ้ม, หัวเราะ, ฮ่าๆ, "555", เย้, ฟิน, อารมณ์ดี, เบิกบาน, สดใส, สบายใจ, สมหวัง]
+  - id: sad
+    label: Sad
+    meaning: unhappy, sorrowful, or experiencing grief, as well as causing unhappiness or describing something unfortunate or poor in quality
+    channel: null
+    keywords:
+      en: [sad, unhappy, sorrowful, disappointed, lonely, depressed, down, upset, grief, grieving,
+           cry, crying, sob, sobbing, tear, tears, heartbroken, miserable, gloomy, blue, hopeless,
+           regret, regretful, unfortunate, unlucky, bad luck, poor, awful, terrible, dreary, bleak]
+      th: [เศร้า, เสียใจ, หดหู่, ผิดหวัง, เหงา, น้อยใจ, ร้องไห้, น้ำตา, สะอื้น, ซึม, เศร้าใจ, 
+           อกหัก, ทุกข์, ทุกข์ใจ, ท้อ, ท้อแท้, สิ้นหวัง, เสียดาย, โชคร้าย, อับโชค, แย่, ห่วย, น่าเศร้า, อ้างว้าง]

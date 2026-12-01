@@ -56,6 +56,8 @@ const TH = {
   Good: "ดี",
   Bad: "ไม่ดี",
   Hunger: "หิว",
+  Happy: "ความสุข",
+  Sad: "เศร้า",
   "Feeding (proboscis extension)": "กินอาหาร (ยื่นงวง)",
   "Antennal grooming": "ทำความสะอาดหนวด",
   "Escape takeoff": "บินหนี",
