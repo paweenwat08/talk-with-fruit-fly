@@ -3,6 +3,11 @@
 # this yet" and never sent. `meaning` is given to the AI translators to choose with.
 # Percent -> level (flybrain/feelings.py): under 15 not sent, 15-39 low, 40-69 med, 70-100 high.
 # `max_level` (optional) caps the level a feeling sends: Good and Bad send only a little sugar/bitter.
+
+# 1 December 2026 - Paweenwat
+# some feelings are modeled to allow AI to analyze the feelings and intentions of messages
+# more accurately and efficiently.
+
 feelings:
   - id: sweet
     label: Sweet craving
