@@ -76,7 +76,7 @@ feelings:
            lucky, fortune, fortunate, smile, smiling, laugh, laughing, haha, hehe, lol, woohoo,
            hooray, awesome, wonderful, pleased, content, celebration, celebrate, merry, jolly]
       th: [มีความสุข, ดีใจ, สุขใจ, ร่าเริง, ตื่นเต้น, สนุก, ยินดี, แฮปปี้, ชอบใจ, ปลื้ม, 
-           โชคดี, เฮง, ปัง, ยิ้ม, หัวเราะ, ฮ่าๆ, 555, เย้, ฟิน, อารมณ์ดี, เบิกบาน, สดใส, สบายใจ, สมหวัง]
+           โชคดี, เฮง, ปัง, ยิ้ม, หัวเราะ, ฮ่าๆ, "555", เย้, ฟิน, อารมณ์ดี, เบิกบาน, สดใส, สบายใจ, สมหวัง]
   - id: sad
     label: Sad
     meaning: unhappy, sorrowful, or experiencing grief, as well as causing unhappiness or describing something unfortunate or poor in quality
