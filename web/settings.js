@@ -210,7 +210,7 @@
     $("#s-openai_base_url").value = v.openai_base_url || "";
     $("#s-openai_model").value = v.openai_model || "";
     $("#s-local_base_url").value = v.local_base_url || "";
-    setModelOptions(lastModels, v.ollama_model);
+    setModelOptions(lastModels, v.translator);
     setLocalOptions(lastLocal, v.local_model);
     const presetBox = $("#local-presets");
     if (!presetBox.children.length) {
