@@ -42,6 +42,18 @@ def main() -> int:
     shutil.copy2(DOCKERFILE, OUT / "Dockerfile")
     shutil.copy2(README, OUT / "README.md")
     (OUT / ".gitattributes").write_text(GITATTRIBUTES, encoding="utf-8")
+    notice = (
+        '<p>เว็บไซต์นี้ใช้แค่การจับคำ (keyword) ยังไม่มี AI เนื่องจากไม่มีตัง '
+        'หากต้องการใช้ AI เพื่อให้ได้คำตอบที่ดีขึ้น ดูได้ที่ '
+        '<a href="https://github.com/paweenwat08/talk-with-fruit-fly" target="_blank" '
+        'rel="noopener">talk-with-fruit-fly บน GitHub</a></p>'
+    )
+    page = OUT / "web" / "index.html"
+    html = page.read_text(encoding="utf-8")
+    if "</footer>" not in html:
+        print("Could not add the notice: </footer> not found in web/index.html")
+        return 1
+    page.write_text(html.replace("</footer>", notice + "\n  </footer>", 1), encoding="utf-8")
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file() and ".git" not in f.parts)
     print(f"Render folder ready: {OUT} ({size / 2**20:.0f} MB)")
     return 0
