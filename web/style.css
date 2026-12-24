@@ -1251,3 +1251,8 @@ a.ghost { display: inline-flex; align-items: center; text-decoration: none; }
 .guest .fly-choice label:has(input[value="memory"]) { display: none !important; }
 /* no-lab mode (a hosted server): chat only */
 .no-lab .tabs, .no-lab .welcome-lab { display: none !important; }
+
+#top-nav {
+  display: flex;
+  justify-content: space-between;
+}

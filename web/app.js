@@ -925,9 +925,6 @@ function addWelcome() {
   body.append(el("h2", null, t("Say hi to the fly")),
     el("p", "hint", t("Tap a message to start, or type your own below.")),
     examplePrompts());
-  const lab = el("a", "welcome-lab", t("Teach it a word in the Lab →"));
-  lab.href = "lab.html";
-  body.append(lab);
   card.append(body);
 }
 
