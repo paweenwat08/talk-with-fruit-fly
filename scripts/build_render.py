@@ -14,6 +14,7 @@ OUT = REPO / "build" / "render"
 CODE = ["flybrain", "web", "config", "starter", "requirements-lock.txt", "LICENSE", "DATA_LICENSE.md"]
 DATA = ["brain_weights.npz", "neuron_index.parquet", "brain_map.bin"]  # all the server reads
 DOCKERFILE = REPO / "deploy" / "render" / "Dockerfile"
+README = REPO / "deploy" / "render" / "README.md"
 # Binary data goes through Git LFS (GitHub refuses plain files over 100 MB).
 GITATTRIBUTES = "*.npz filter=lfs diff=lfs merge=lfs -text\n*.parquet filter=lfs diff=lfs merge=lfs -text\n" \
                 "*.bin filter=lfs diff=lfs merge=lfs -text\n"
@@ -39,6 +40,7 @@ def main() -> int:
     for d in DATA:
         shutil.copy2(REPO / "data" / "processed" / d, OUT / "data" / "processed" / d)
     shutil.copy2(DOCKERFILE, OUT / "Dockerfile")
+    shutil.copy2(README, OUT / "README.md")
     (OUT / ".gitattributes").write_text(GITATTRIBUTES, encoding="utf-8")
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file() and ".git" not in f.parts)
     print(f"Render folder ready: {OUT} ({size / 2**20:.0f} MB)")
